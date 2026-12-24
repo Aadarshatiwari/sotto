@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text as RNText, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -12,7 +12,7 @@ import type { Att, Msg } from '../core/db.ts';
 import { act, engine } from '../lib/app.ts';
 import { openCopy, photoData } from '../lib/media.ts';
 import { ask } from './Dialog.tsx';
-import { T, bytes, clock, time, useTheme } from './kit.tsx';
+import { T, bytes, clock, fill, time, useTheme } from './kit.tsx';
 import { onlyEmoji, parts } from './text.ts';
 
 export type Line = Msg & { att: Att | null; reactions: { mine: number; emoji: string }[]; quoted: string | null; quotedMine: number | null };
@@ -20,7 +20,7 @@ export const STATE = { queued: ['time-outline', 'Waiting to send'], sent: ['chec
 const NOTE: Partial<Record<Att['state'], string>> = { queued: 'Waiting to upload', uploading: 'Uploading…', remote: 'Downloading…', failed: 'Couldn’t transfer. Tap to retry.', tampered: 'This file was altered on the way and was discarded.', gone: 'No longer available', cleared: 'Removed from this phone' };
 export const ttlName = (s: number) => ({ 60: '1 minute', 3600: '1 hour', 86400: '1 day', 604800: '1 week' } as Record<number, string>)[s] ?? `${s} seconds`;
 export const openLink = (url: string) => ask('Open this link?', url, [{ text: 'Cancel', style: 'cancel' }, { text: 'Open', onPress: () => { Linking.openURL(url).catch(() => ask('Couldn’t open the link')); } }]);
-const R = 20, TIGHT = 6;
+const R = 22, TIGHT = 7; const shown = new Set<string>();
 /** Two quick taps call one function, a single tap the other. A photo waits a moment before opening, to see if a second tap follows. */
 function useTaps(twice?: () => void, once?: () => void) {
   const last = useRef(0), timer = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
@@ -35,6 +35,9 @@ function System({ m }: { m: Line }) {
 }
 export const Bubble = memo(function Bubble({ m, name, first, last, onHold, onReply, onLove }: { m: Line; name: string; first: boolean; last: boolean; onHold: (m: Line) => void; onReply?: (m: Line) => void; onLove?: (m: Line) => void }) {
   const t = useTheme(); const mine = !!m.mine; const x = useSharedValue(0), armed = useSharedValue(false);
+  const come = useSharedValue(1);
+  // A message that has just been written or received springs in once. Rows are reused while scrolling, so this follows the id.
+  useLayoutEffect(() => { if (shown.has(m.id)) return; shown.add(m.id); if (Date.now() - m.at < 4000) { come.value = 0; come.value = withSpring(1, { damping: 17, stiffness: 230 }); } }, [m.id, m.at, come]);
   const buzz = () => { void Haptics.selectionAsync().catch(() => {}); };
   const can = !!onReply && m.kind === 'msg'; const reply = () => onReply?.(m);
   const pan = useMemo(() => Gesture.Pan().enabled(can).activeOffsetX(16).failOffsetX(-10).failOffsetY([-12, 12])
@@ -42,7 +45,7 @@ export const Bubble = memo(function Bubble({ m, name, first, last, onHold, onRep
     .onEnd(() => { if (armed.value) runOnJS(reply)(); }).onFinalize(() => { armed.value = false; x.value = withSpring(0, { damping: 22, stiffness: 260 }); }),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [can, m.id, onReply]);
-  const move = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] })), arrow = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [10, 48], [0, 1]), transform: [{ scale: interpolate(x.value, [10, 48], [0.5, 1]) }] }));
+  const move = useAnimatedStyle(() => ({ opacity: Math.min(1, come.value * 1.6), transform: [{ translateX: x.value }, { translateY: (1 - come.value) * 26 }, { scale: 0.9 + come.value * 0.1 }], transformOrigin: mine ? 'right bottom' : 'left bottom' })), arrow = useAnimatedStyle(() => ({ opacity: interpolate(x.value, [10, 48], [0, 1]), transform: [{ scale: interpolate(x.value, [10, 48], [0.5, 1]) }] }));
   const pop = useSharedValue(0); const heart = useAnimatedStyle(() => ({ opacity: Math.min(1, pop.value * 2), transform: [{ scale: pop.value }] }));
   const loved = m.reactions.some((r) => r.mine && r.emoji === '❤️');
   const love = onLove && m.kind === 'msg' ? () => { buzz(); if (!loved) pop.value = withSequence(withSpring(1, { damping: 9, stiffness: 260 }), withDelay(220, withTiming(0, { duration: 180 }))); onLove(m); } : undefined;
@@ -51,21 +54,21 @@ export const Bubble = memo(function Bubble({ m, name, first, last, onHold, onRep
 
   const body = m.kind === 'deleted' ? 'Message deleted' : m.kind === 'unreadable' ? 'This message couldn’t be decrypted. Asking for it again.' : m.text;
   const st = STATE[m.state]; const media = m.att && (m.att.kind === 'photo' || m.att.kind === 'video'); const big = m.kind === 'msg' && !m.att && !m.reply_to && onlyEmoji(body);
-  const soft = mine ? t.mineDim : t.dim;
-  const meta = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{m.ttl > 0 && <Ionicons name="timer-outline" size={12} color={soft} />}<T size={11.5} color={soft}>{time(m.at)}</T>{mine && m.kind === 'msg' && <Ionicons name={st[0]} size={16} color={m.state === 'read' ? t.calm : m.state === 'failed' || m.state === 'expired' ? t.danger : soft} />}</View>;
+  const soft = mine && !big ? t.mineDim : t.dim, main = mine && !big ? t.onSun : t.text, seen = mine && !big ? t.mineLink : t.calm, bad = mine && !big ? t.mineBad : t.danger;
+  const meta = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{m.ttl > 0 && <Ionicons name="timer-outline" size={12} color={soft} />}<T size={11.5} color={soft}>{time(m.at)}</T>{mine && m.kind === 'msg' && <Ionicons name={st[0]} size={16} color={m.state === 'read' ? seen : m.state === 'failed' || m.state === 'expired' ? bad : soft} />}</View>;
   // Unbreakable space at the end of the text keeps room for the time on the same line, or starts a new one when it does not fit.
   const room = '\u00A0'.repeat(mine ? (m.ttl > 0 ? 30 : 25) : m.ttl > 0 ? 24 : 19);
   return <GestureDetector gesture={pan}><View style={{ paddingHorizontal: 10, paddingTop: first ? 8 : 2, paddingBottom: m.reactions.length ? 4 : 0 }}>
     <Animated.View style={[{ position: 'absolute', left: 14, top: 0, bottom: 0, justifyContent: 'center' }, arrow]} importantForAccessibility="no-hide-descendants"><View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.high, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="arrow-undo" size={17} color={t.accent} /></View></Animated.View>
     <Animated.View style={[{ alignItems: mine ? 'flex-end' : 'flex-start' }, move]}>
       <Pressable onPress={tap} onLongPress={hold} delayLongPress={280} accessibilityHint="Hold for more actions" accessible={!m.att} accessibilityLabel={`${mine ? 'You' : 'They'}: ${body}. ${time(m.at)}. ${mine ? st[1] : ''}`}
-        style={({ pressed }) => [{ maxWidth: '82%', overflow: 'hidden', padding: media ? 4 : 0, borderTopLeftRadius: !mine && !first ? TIGHT : R, borderBottomLeftRadius: !mine ? (last ? 4 : TIGHT) : R, borderTopRightRadius: mine && !first ? TIGHT : R, borderBottomRightRadius: mine ? (last ? 4 : TIGHT) : R, backgroundColor: big ? 'transparent' : mine ? t.mine : t.theirs, opacity: pressed ? 0.88 : 1 }]}>
-        {m.reply_to && <View style={{ flexDirection: 'row', margin: media ? 2 : 6, marginBottom: media ? 6 : 0, borderRadius: 14, overflow: 'hidden', backgroundColor: t.dark ? '#00000038' : '#0000000D' }}><View style={{ width: 4, backgroundColor: m.quotedMine ? t.accent : t.calm }} /><View style={{ paddingHorizontal: 10, paddingVertical: 7, flexShrink: 1 }}><T size={13.5} weight="600" color={m.quotedMine ? t.accent : t.calm}>{m.quotedMine === null ? 'Reply' : m.quotedMine ? 'You' : name}</T><T size={14} color={soft} numberOfLines={2}>{m.quoted ?? 'Original message not available'}</T></View></View>}
+        style={({ pressed }) => [{ maxWidth: '82%', overflow: 'hidden', padding: media ? 4 : 0, borderTopLeftRadius: !mine && !first ? TIGHT : R, borderBottomLeftRadius: !mine ? (last ? 4 : TIGHT) : R, borderTopRightRadius: mine && !first ? TIGHT : R, borderBottomRightRadius: mine ? (last ? 4 : TIGHT) : R, opacity: pressed ? 0.88 : 1 }, !big && (mine ? fill(t.sun) : { backgroundColor: t.theirs })]}>
+        {m.reply_to && <View style={{ flexDirection: 'row', margin: media ? 2 : 6, marginBottom: media ? 6 : 0, borderRadius: 14, overflow: 'hidden', backgroundColor: mine ? '#FFFFFF52' : t.dark ? '#00000040' : '#0000000D' }}><View style={{ width: 4, backgroundColor: mine ? t.onSun : m.quotedMine ? t.accent : t.calm }} /><View style={{ paddingHorizontal: 10, paddingVertical: 7, flexShrink: 1 }}><T size={13.5} weight="600" color={mine ? t.onSun : m.quotedMine ? t.accent : t.calm}>{m.quotedMine === null ? 'Reply' : m.quotedMine ? 'You' : name}</T><T size={14} color={soft} numberOfLines={2}>{m.quoted ?? 'Original message not available'}</T></View></View>}
         {m.att && <View style={media ? undefined : { paddingHorizontal: 12, paddingTop: 10 }}><Attachment a={m.att} mine={mine} onHold={hold} onTwice={love} /></View>}
         {body ? <View style={{ paddingHorizontal: media ? 8 : 13, paddingTop: m.att ? 6 : 8, paddingBottom: 8 }}>
-          <T size={big ? 46 : 16.5} color={m.kind !== 'msg' ? soft : undefined} style={m.kind !== 'msg' && { fontStyle: 'italic' }}>{m.kind === 'msg' ? parts(body).map((p, i) => p.url ? <RNText key={i} accessibilityRole="link" onPress={() => openLink(p.url!)} onLongPress={hold} style={{ color: t.calm, textDecorationLine: 'underline' }}>{p.text}</RNText> : p.text) : body}<RNText style={{ fontSize: 11.5 }}>{room}</RNText></T>
+          <T size={big ? 46 : 16.5} color={m.kind !== 'msg' ? soft : main} style={m.kind !== 'msg' && { fontStyle: 'italic' }}>{m.kind === 'msg' ? parts(body).map((p, i) => p.url ? <RNText key={i} accessibilityRole="link" onPress={() => openLink(p.url!)} onLongPress={hold} style={{ color: seen, textDecorationLine: 'underline' }}>{p.text}</RNText> : p.text) : body}<RNText style={{ fontSize: 11.5 }}>{room}</RNText></T>
           <View style={{ position: 'absolute', right: media ? 8 : 12, bottom: 6 }}>{meta}</View></View>
-          : media ? <View style={{ position: 'absolute', right: 12, bottom: 12, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12, backgroundColor: '#000000A8' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{m.ttl > 0 && <Ionicons name="timer-outline" size={12} color="#fff" />}<T size={11.5} color="#fff">{time(m.at)}</T>{mine && <Ionicons name={st[0]} size={16} color={m.state === 'read' ? '#7FD1C1' : '#fff'} />}</View></View>
+          : media ? <View style={{ position: 'absolute', right: 12, ...(m.att?.mime === 'image/gif' ? { top: 12 } : { bottom: 12 }), paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12, backgroundColor: '#000000A8' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{m.ttl > 0 && <Ionicons name="timer-outline" size={12} color="#fff" />}<T size={11.5} color="#fff">{time(m.at)}</T>{mine && <Ionicons name={st[0]} size={16} color={m.state === 'read' ? '#7FD1C1' : '#fff'} />}</View></View>
           : <View style={{ alignSelf: 'flex-end', paddingHorizontal: 12, paddingBottom: 7 }}>{meta}</View>}
         <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={[{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' }, heart]}><Ionicons name="heart" size={media ? 92 : 34} color="#FF5A6E" /></Animated.View>
       </Pressable>
@@ -90,8 +93,8 @@ function Attachment({ a, mine, onHold, onTwice }: { a: Att; mine: boolean; onHol
   const confirm = () => ask('Open outside Sotto?', 'Another app will get a copy that Sotto can no longer protect.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Open', onPress: () => void open() }]);
   const ext = /\.([A-Za-z0-9]{1,4})$/.exec(a.name ?? '')?.[1]?.toUpperCase();
   return <Pressable accessibilityRole="button" accessibilityLabel={`${a.name ?? 'File'}, ${bytes(a.size)}. ${note ?? 'Open'}`} onPress={local ? confirm : retry} onLongPress={onHold} delayLongPress={280} accessibilityHint="Hold for more actions" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 210 }}>
-    <View style={{ width: 44, height: 48, borderRadius: 12, backgroundColor: t.calmBg, alignItems: 'center', justifyContent: 'center' }}>{busy ? <ActivityIndicator color={t.calm} /> : ext && a.kind === 'document' ? <RNText allowFontScaling={false} style={{ fontFamily: 'Figtree', fontWeight: '700', fontSize: 12.5, color: t.calm }}>{ext}</RNText> : <Ionicons name={a.kind === 'voice' ? 'mic' : 'document'} size={22} color={t.calm} />}</View>
-    <View style={{ flexShrink: 1 }}><T weight="500" numberOfLines={2}>{a.name ?? 'Voice note'}</T><T size={13} color={soft}>{note ?? bytes(a.size)}</T></View></Pressable>;
+    <View style={{ width: 44, height: 48, borderRadius: 12, backgroundColor: mine ? '#FFFFFF66' : t.calmBg, alignItems: 'center', justifyContent: 'center' }}>{busy ? <ActivityIndicator color={t.calm} /> : ext && a.kind === 'document' ? <RNText allowFontScaling={false} style={{ fontFamily: 'Figtree', fontWeight: '700', fontSize: 12.5, color: mine ? t.onSun : t.calm }}>{ext}</RNText> : <Ionicons name={a.kind === 'voice' ? 'mic' : 'document'} size={22} color={mine ? t.onSun : t.calm} />}</View>
+    <View style={{ flexShrink: 1 }}><T weight="500" color={mine ? t.onSun : undefined} numberOfLines={2}>{a.name ?? 'Voice note'}</T><T size={13} color={soft}>{note ?? bytes(a.size)}</T></View></Pressable>;
 }
 /** The blurred preview shows at once; the real picture is decrypted into memory only, never to disk. */
 function Picture({ a }: { a: Att }) {
@@ -104,16 +107,16 @@ function Picture({ a }: { a: Att }) {
 }
 const RATES = [1, 1.5, 2];
 function Voice({ a, note, mine, onHold }: { a: Att; note?: string; mine: boolean; onHold: () => void }) {
-  const t = useTheme(); const soft = mine ? t.mineDim : t.dim; const player = useAudioPlayer(null, { updateInterval: 100 }); const s = useAudioPlayerStatus(player); const [copy, setCopy] = useState<Awaited<ReturnType<typeof openCopy>> | null>(null), [rate, setRate] = useState(0);
+  const t = useTheme(); const soft = mine ? t.mineDim : t.dim, on = mine ? t.onSun : t.accent; const player = useAudioPlayer(null, { updateInterval: 100 }); const s = useAudioPlayerStatus(player); const [copy, setCopy] = useState<Awaited<ReturnType<typeof openCopy>> | null>(null), [rate, setRate] = useState(0);
   useEffect(() => () => copy?.close(), [copy]);
   useEffect(() => { if (s.didJustFinish) { player.pause(); void player.seekTo(0); } }, [s.didJustFinish, player]);
   const toggle = async () => { if (s.playing) return player.pause(); try { if (!copy) { const c = await openCopy(a); setCopy(c); player.replace({ uri: c.uri }); } player.play(); player.setPlaybackRate(RATES[rate]!); } catch { ask('Couldn’t play this voice note'); } };
   const faster = () => { const n = (rate + 1) % RATES.length; setRate(n); player.setPlaybackRate(RATES[n]!); };
   const total = a.duration_ms ?? 0; const at = s.playing || s.currentTime ? s.currentTime * 1000 : 0; const done = total ? Math.min(1, at / total) : 0;
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, width: 250, maxWidth: '100%' }}><Pressable accessibilityRole="button" accessibilityLabel={`${s.playing ? 'Pause' : 'Play'} voice note, ${clock(total)}`} onPress={toggle} onLongPress={onHold} delayLongPress={280} hitSlop={6} style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.93 : 1 }] })}><Ionicons name={s.playing ? 'pause' : 'play'} size={22} color={t.onAccent} style={s.playing ? undefined : { marginLeft: 2 }} /></Pressable>
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, width: 250, maxWidth: '100%' }}><Pressable accessibilityRole="button" accessibilityLabel={`${s.playing ? 'Pause' : 'Play'} voice note, ${clock(total)}`} onPress={toggle} onLongPress={onHold} delayLongPress={280} hitSlop={6} style={({ pressed }) => [{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.9 : 1 }] }, mine ? { backgroundColor: t.onSun } : fill(t.sun)]}><Ionicons name={s.playing ? 'pause' : 'play'} size={22} color={mine ? t.sunA : t.onSun} style={s.playing ? undefined : { marginLeft: 2 }} /></Pressable>
     <View style={{ flex: 1, gap: 3 }}>
-      {a.wave ? <View importantForAccessibility="no-hide-descendants" style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 2 }}>{[...a.wave].map((c, i, all) => <View key={i} style={{ flex: 1, maxWidth: 5, height: 4 + Number(c) * 2.6, borderRadius: 2, backgroundColor: i / all.length < done ? t.accent : soft, opacity: i / all.length < done ? 1 : 0.55 }} />)}</View>
-        : <View style={{ height: 28, justifyContent: 'center' }}><View style={{ height: 4, borderRadius: 2, backgroundColor: soft + '66' }}><View style={{ height: 4, borderRadius: 2, backgroundColor: t.accent, width: `${done * 100}%` }} /></View></View>}
+      {a.wave ? <View importantForAccessibility="no-hide-descendants" style={{ height: 28, flexDirection: 'row', alignItems: 'center', gap: 2 }}>{[...a.wave].map((c, i, all) => <View key={i} style={{ flex: 1, maxWidth: 5, height: 4 + Number(c) * 2.6, borderRadius: 2, backgroundColor: i / all.length < done ? on : soft, opacity: i / all.length < done ? 1 : 0.55 }} />)}</View>
+        : <View style={{ height: 28, justifyContent: 'center' }}><View style={{ height: 4, borderRadius: 2, backgroundColor: soft + '66' }}><View style={{ height: 4, borderRadius: 2, backgroundColor: on, width: `${done * 100}%` }} /></View></View>}
       <T size={12.5} color={soft}>{note ?? clock(at || total)}</T></View>
-    {(s.playing || at > 0) && <Pressable accessibilityRole="button" accessibilityLabel={`Speed ${RATES[rate]} times`} onPress={faster} hitSlop={8} style={{ minWidth: 38, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 12, alignItems: 'center', backgroundColor: t.dark ? '#00000038' : '#0000000D' }}><T size={13} weight="600">{RATES[rate]}×</T></Pressable>}</View>;
+    {(s.playing || at > 0) && <Pressable accessibilityRole="button" accessibilityLabel={`Speed ${RATES[rate]} times`} onPress={faster} hitSlop={8} style={{ minWidth: 38, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 12, alignItems: 'center', backgroundColor: mine ? '#FFFFFF66' : t.dark ? '#00000038' : '#0000000D' }}><T size={13} weight="600" color={mine ? t.onSun : undefined}>{RATES[rate]}×</T></Pressable>}</View>;
 }

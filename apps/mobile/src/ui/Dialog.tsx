@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { T } from './T.tsx';
-import { useTheme } from './theme.ts';
+import { fill, useTheme } from './theme.ts';
 
 export type Choice = { text: string; style?: 'cancel' | 'destructive'; selected?: boolean; onPress?: () => void };
 type Ask = { title: string; note?: string; choices: Choice[]; input?: { value: string; save: (x: string) => void } };
@@ -29,7 +29,7 @@ export function DialogHost() {
         <View style={picks ? { paddingHorizontal: 12, paddingBottom: 14 } : { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, padding: 16, paddingTop: 0 }}>
           {d.choices.map((c) => picks
             ? <Pressable key={c.text} accessibilityRole="radio" accessibilityState={{ checked: !!c.selected }} accessibilityLabel={c.text} onPress={() => close(c)} android_ripple={{ color: t.line }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, paddingHorizontal: 12, borderRadius: 14, overflow: 'hidden' }}><Ionicons name={c.selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={c.selected ? t.accent : t.dim} /><T style={{ flexShrink: 1 }}>{c.text}</T></Pressable>
-            : <Pressable key={c.text} accessibilityRole="button" accessibilityLabel={c.text} onPress={() => close(c)} android_ripple={{ color: t.line }} style={{ minHeight: 46, minWidth: 72, paddingHorizontal: 18, borderRadius: 23, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: c.style === 'destructive' ? t.dangerBg : c.style === 'cancel' ? 'transparent' : t.accent }}><T weight="600" color={c.style === 'destructive' ? t.danger : c.style === 'cancel' ? t.dim : t.onAccent}>{c.text}</T></Pressable>)}
+            : <Pressable key={c.text} accessibilityRole="button" accessibilityLabel={c.text} onPress={() => close(c)} android_ripple={{ color: t.line }} style={{ minHeight: 46, minWidth: 72, paddingHorizontal: 18, borderRadius: 23, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', ...(c.style === 'destructive' ? { backgroundColor: t.dangerBg } : c.style === 'cancel' ? {} : fill(t.sun)) }}><T weight="600" color={c.style === 'destructive' ? t.danger : c.style === 'cancel' ? t.dim : t.onSun}>{c.text}</T></Pressable>)}
         </View>
       </View>
     </KeyboardAvoidingView>

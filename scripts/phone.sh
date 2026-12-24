@@ -9,5 +9,5 @@ docker compose --env-file infra/.env -f infra/compose.yaml -f infra/phone.yaml u
 SOTTO_API_URL="http://$LAN_IP:58080" scripts/build-android.sh --clean
 mkdir -p artifacts/phone
 cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk artifacts/phone/sotto-test.apk
-printf '<!doctype html><meta name=viewport content="width=device-width"><title>Sotto test</title><body style="font:20px system-ui;padding:32px;background:#0E1116;color:#F6F1E7"><h1>Sotto test build</h1><p>Android only. For testing on this Wi-Fi.</p><p><a style="color:#F2B880;font-size:26px" href="sotto-test.apk">Download the app</a></p>' > artifacts/phone/index.html
+cp scripts/art/download.html artifacts/phone/index.html; cp apps/mobile/assets/icon.png artifacts/phone/icon.png
 echo "Ready for http://$LAN_IP:58090"

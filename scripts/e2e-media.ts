@@ -8,7 +8,9 @@ const ok = (what: string) => { passed++; console.log(`PASS ${((Date.now() - t0) 
 const sql = (q: string) => execFileSync('docker', ['compose', '--env-file', 'infra/.env', '-f', 'infra/compose.yaml', 'exec', '-T', 'postgres', 'psql', '-U', 'sotto', '-Atc', q], { encoding: 'utf8' }).trim();
 const until = async (what: string, f: () => boolean) => { for (let i = 0; i < 60; i++) { if (f()) return; await sleep(500); } throw new Error('timed out: ' + what); };
 const playing = (d: Device) => { const uid = /uid:(\d+)/.exec(d.sh(`pm list packages -U ${APP}`))?.[1]; return !!uid && new RegExp(`u/pid:${uid}/.*state:started`).test(d.sh('dumpsys audio')); };
-const objects = () => Number(sql('SELECT (SELECT count(*) FROM media_objects) + (SELECT count(*) FROM storage_deletions)'));
+// Files already waiting for someone else's phone don't count: only what this run sends must disappear.
+const start = sql('SELECT now()');
+const objects = () => Number(sql(`SELECT (SELECT count(*) FROM media_objects WHERE created_at >= '${start}') + (SELECT count(*) FROM storage_deletions)`));
 
 // A JPEG carrying EXIF with a recognisable description and GPS position.
 execFileSync('mkdir', ['-p', 'artifacts']); a.shot('src'); execFileSync('sips', ['-s', 'format', 'jpeg', '-Z', '1600', 'artifacts/a-src.png', '--out', 'artifacts/plain.jpg'], { stdio: 'ignore' });

@@ -105,6 +105,8 @@ export class Client {
   accountId = ''; deviceId = ''; session = ''; peers = new Map<string, string>();
   w: World; name: string; email: string;
   constructor(w: World, name: string, email = `${name}@example.test`) { this.w = w; this.name = name; this.email = email; }
+  /** What goes inside the encryption. The app also pads it; see `Vault.kt`. */
+  pack = (text: string): Uint8Array => new TextEncoder().encode(text);
   /** Every private key this client has created, for the leak scan. */
   privateKeys(): Uint8Array[] {
     return [this.identity.key.serialize(), ...[...this.pre.m.values()].map((r) => S.PreKeyRecord.deserialize(r as never).privateKey().serialize())];
@@ -149,7 +151,7 @@ export class Client {
   }
   async encrypt(peer: string, text: string) {
     if (!this.peers.has(peer)) await this.start(peer);
-    const c = await S.signalEncrypt(new TextEncoder().encode(text) as never, this.at(peer), this.at(this.accountId), this.sessions, this.identity);
+    const c = await S.signalEncrypt(this.pack(text) as never, this.at(peer), this.at(this.accountId), this.sessions, this.identity);
     return { clientMsgId: randomUUID() as string, to: peer, toDevice: this.peers.get(peer)!, type: c.type(), ciphertext: b64(c.serialize()) };
   }
   async send(peer: string, text: string) { const m = await this.encrypt(peer, text); const r = await this.api('POST', '/v1/messages', m); if (r.status !== 200) throw new Error('send ' + r.status); return m; }

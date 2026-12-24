@@ -1,15 +1,19 @@
 import { useColorScheme } from 'react-native';
 import { useThemeChoice } from './state.ts';
 
+/** Sunrise: the app's signature gradient, for your own messages and main buttons. Text on it is dark, never white. */
+const sun = { sunA: '#FFC861', sunB: '#FF8A70', onSun: '#2A1206', sun: 'linear-gradient(135deg, #FFC861, #FF8A70)', mineDim: '#5A2A12', mineLink: '#083C38', mineBad: '#7A0C0C' };
 /** Every text and background pair here was measured at 4.5:1 or better (scripts/art/contrast.py). */
 const dark = {
-  bg: '#0D1014', chat: '#0A0D11', raised: '#171C23', high: '#212832', line: '#252D38', text: '#F6F1E7', dim: '#A3ADBC', accent: '#F2B880', onAccent: '#23160A', calm: '#7FD1C1', calmBg: '#15302E',
-  mine: '#46331F', mineDim: '#D2BFA9', theirs: '#1C232C', danger: '#FF8F85', dangerBg: '#3A1E1E', warnBg: '#33261A', pattern: '#FFFFFF', patternOpacity: 0.035, shade: '#000000A6', dark: true,
+  ...sun, bg: '#0C0A14', chat: '#0B0912', raised: '#191624', high: '#272338', line: '#2D2940', text: '#FBF8FF', dim: '#B0AAC4', accent: '#FFB06B', onAccent: '#2A1206', calm: '#5EE6CF', calmBg: '#12352F',
+  theirs: '#221E31', danger: '#FF8F96', dangerBg: '#421B28', warnBg: '#3A2717', pattern: '#FFFFFF', patternOpacity: 0.04, shade: '#05030CB8', glow: 0.26, dark: true,
 };
 const light: typeof dark = {
-  bg: '#FBF8F2', chat: '#F3EDE1', raised: '#FFFFFF', high: '#EFE8DA', line: '#E6DFD1', text: '#1B1F27', dim: '#59616E', accent: '#8F4E12', onAccent: '#FFFFFF', calm: '#0F6B5C', calmBg: '#DDF0EB',
-  mine: '#FBDDBB', mineDim: '#6B4F31', theirs: '#FFFFFF', danger: '#B3261E', dangerBg: '#FBE3E0', warnBg: '#FDEFD9', pattern: '#6B4A20', patternOpacity: 0.07, shade: '#1B1F2773', dark: false,
+  ...sun, bg: '#FFFFFF', chat: '#FCFAFF', raised: '#F6F2FB', high: '#EBE5F5', line: '#E7E0F1', text: '#17121F', dim: '#605970', accent: '#B2380C', onAccent: '#FFFFFF', calm: '#00645A', calmBg: '#D5F5EE',
+  theirs: '#EFE9F8', danger: '#B3182C', dangerBg: '#FFE3E6', warnBg: '#FFEEDB', pattern: '#7A4BB0', patternOpacity: 0.07, shade: '#17121F80', glow: 0.34, dark: false,
 };
 export type Theme = typeof dark;
 /** Dark unless the user picks light or "match phone". */
 export function useTheme(): Theme { const c = useThemeChoice(); const sys = useColorScheme(); return (c === 'system' ? sys !== 'light' : c === 'dark') ? dark : light; }
+/** A gradient background. React Native draws it natively, so it costs no extra view. */
+export const fill = (css: string) => ({ experimental_backgroundImage: css });

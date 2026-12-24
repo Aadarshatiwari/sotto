@@ -6,7 +6,7 @@ import { Linking, Pressable, View } from 'react-native';
 import type { Chat } from '../core/db.ts';
 import { act, api, db, eraseEverything, useApp, useQuery } from '../lib/app.ts';
 import { ask } from '../ui/Dialog.tsx';
-import { Avatar, Button, Group, Row, Screen, T, useTheme } from '../ui/kit.tsx';
+import { Avatar, Button, Group, Row, Screen, T, fill, useTheme } from '../ui/kit.tsx';
 import { type Choice, setLock, setTheme, useLock, useThemeChoice } from '../ui/state.ts';
 
 const SOURCE = process.env.EXPO_PUBLIC_SOURCE_URL ?? '';
@@ -20,7 +20,7 @@ export default function Settings() {
     {signedOutRemotely && <Button title="Sign in again" onPress={() => router.push('/signin')} />}
     <Group title="Privacy"><Row icon="lock-closed-outline" title="App lock" note="Asks for your fingerprint, face or PIN, and hides Sotto in recent apps" on={lock} onPress={() => void toggle(!lock)} /></Group>
     {!!blocked.length && <Group title="Blocked">{blocked.map((c) => <Row key={c.peer} icon="ban-outline" title={c.username} note="Tap to unblock" onPress={() => void act(() => api.unblock(c.peer)).catch(() => ask('Couldn’t unblock', 'Check your connection and try again.'))} />)}</Group>}
-    <View style={{ gap: 8 }}><T size={13.5} weight="600" dim accessibilityRole="header" style={{ marginLeft: 16 }}>Appearance</T><View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 5, gap: 4, borderRadius: 24, backgroundColor: t.raised }}>{([['dark', 'Dark'], ['light', 'Light'], ['system', 'Match phone']] as [Choice, string][]).map(([c, name]) => <Pressable key={c} accessibilityRole="radio" accessibilityState={{ checked: theme === c }} accessibilityLabel={name} onPress={() => void setTheme(c)} style={{ flex: 1, minHeight: 44, paddingHorizontal: 6, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: theme === c ? t.accent : 'transparent' }}><T size={15} weight="600" color={theme === c ? t.onAccent : t.dim} style={{ textAlign: 'center' }}>{name}</T></Pressable>)}</View></View>
+    <View style={{ gap: 8 }}><T size={13.5} weight="600" dim accessibilityRole="header" style={{ marginLeft: 16 }}>Appearance</T><View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 5, gap: 4, borderRadius: 24, backgroundColor: t.raised }}>{([['dark', 'Dark'], ['light', 'Light'], ['system', 'Match phone']] as [Choice, string][]).map(([c, name]) => <Pressable key={c} accessibilityRole="radio" accessibilityState={{ checked: theme === c }} accessibilityLabel={name} onPress={() => void setTheme(c)} style={{ flex: 1, minHeight: 44, paddingHorizontal: 6, borderRadius: 19, alignItems: 'center', justifyContent: 'center', ...(theme === c ? fill(t.sun) : {}) }}><T size={15} weight="600" color={theme === c ? t.onSun : t.dim} style={{ textAlign: 'center' }}>{name}</T></Pressable>)}</View></View>
     <Group title="Chats"><Row icon="color-palette-outline" title="Chat background" onPress={() => router.push('/background')} /></Group>
     <Group title="Data" note="Your history is only on this phone and is not backed up. If you lose the phone, it’s gone."><Row icon="folder-open-outline" title="Storage" note="See and clear files" onPress={() => router.push('/storage')} /></Group>
     <Group title="About" note="Sotto encrypts messages end to end. Our server can still see who messages whom and when. It has not yet had an independent security audit.">

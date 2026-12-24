@@ -8,10 +8,10 @@ import { useTheme } from './theme.ts';
 /** What is behind the messages: one of the colours below, or a photo stored encrypted like any other file. */
 export type Bg = { p: string } | { file: string; key: string };
 export const PRESETS: { id: string; name: string; dark: [string, string]; light: [string, string] }[] = [
-  { id: 'quiet', name: 'Quiet', dark: ['#0A0D11', '#0A0D11'], light: ['#F3EDE1', '#F3EDE1'] }, { id: 'ember', name: 'Ember', dark: ['#2A1710', '#0E0B0C'], light: ['#FFE6CC', '#F9D3C2'] },
-  { id: 'lagoon', name: 'Lagoon', dark: ['#0C2A2E', '#090F18'], light: ['#D3F0EA', '#CBE1F2'] }, { id: 'dusk', name: 'Dusk', dark: ['#251B3D', '#0D0E1A'], light: ['#E6DCF7', '#F8D9E0'] },
-  { id: 'forest', name: 'Forest', dark: ['#13281B', '#0A100D'], light: ['#DDEFD6', '#EFEFD0'] }, { id: 'rose', name: 'Rose', dark: ['#33141F', '#110B10'], light: ['#FCDCE4', '#FBE9DA'] },
-  { id: 'ocean', name: 'Ocean', dark: ['#0F2340', '#080C14'], light: ['#D2E4FB', '#DDF3F5'] }, { id: 'graphite', name: 'Graphite', dark: ['#23262B', '#121417'], light: ['#E9EAEC', '#D9DCE0'] },
+  { id: 'quiet', name: 'Aurora', dark: ['#2A1338', '#0B0912'], light: ['#FFF0E6', '#F6F0FF'] }, { id: 'ember', name: 'Sunrise', dark: ['#5A2418', '#1A0B1C'], light: ['#FFE3B0', '#FFC9C2'] },
+  { id: 'lagoon', name: 'Lagoon', dark: ['#0B4A50', '#0B1330'], light: ['#BFF3E6', '#C3DEFF'] }, { id: 'dusk', name: 'Dusk', dark: ['#43237A', '#150C2A'], light: ['#DCCBFF', '#FFD0E6'] },
+  { id: 'forest', name: 'Garden', dark: ['#1C5236', '#0A1A18'], light: ['#CFF5C4', '#F3F3B8'] }, { id: 'rose', name: 'Rose', dark: ['#6B1D45', '#1E0A1C'], light: ['#FFC9DC', '#FFE2CC'] },
+  { id: 'ocean', name: 'Ocean', dark: ['#17418C', '#0A0F28'], light: ['#BBD9FF', '#C8F4F6'] }, { id: 'graphite', name: 'Plain', dark: ['#0B0912', '#0B0912'], light: ['#FCFAFF', '#FCFAFF'] },
 ];
 const parse = (v: string | null): Bg | null => { try { return v ? (JSON.parse(v) as Bg) : null; } catch { return null; } };
 /** A chat's own background, or the one for all chats. */

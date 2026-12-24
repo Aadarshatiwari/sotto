@@ -6,15 +6,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Logo } from './Logo.tsx';
 import { useApp } from './state.ts';
 import { T } from './T.tsx';
-import { useTheme } from './theme.ts';
-export { T, useTheme };
+import { fill, useTheme } from './theme.ts';
+export { T, fill, useTheme };
 
 export type Icon = ComponentProps<typeof Ionicons>['name'];
 export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function Screen({ title, right, back = true, children, scroll, header }: { title?: string; right?: ReactNode; back?: boolean; children: ReactNode; scroll?: boolean; /** Replaces the title. */ header?: ReactNode }) {
+export function Screen({ title, right, back = true, children, scroll, header, plain }: { title?: string; right?: ReactNode; back?: boolean; children: ReactNode; scroll?: boolean; /** Replaces the title. */ header?: ReactNode; /** Without the coloured glow at the top. */ plain?: boolean }) {
   const t = useTheme();
-  return <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top', 'bottom', 'left', 'right']}>
+  return <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top', 'bottom', 'left', 'right']}>{!plain && <Glow />}
     {(title !== undefined || header) && <View style={s.header}>{back && <IconButton name="arrow-back" label="Back" onPress={goBack} />}
       {header ?? <T size={back ? 20 : 30} weight="700" accessibilityRole="header" numberOfLines={1} style={{ flex: 1, marginLeft: back ? 6 : 12 }}>{title}</T>}{right}</View>}
     {scroll ? <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 8, gap: 18, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">{children}</ScrollView></KeyboardAvoidingView> : children}
@@ -23,12 +23,12 @@ export function Screen({ title, right, back = true, children, scroll, header }: 
 export function IconButton({ name, label, onPress, color, filled, disabled, size = 23 }: { name: Icon; label: string; onPress: () => void; color?: string; filled?: boolean; disabled?: boolean; size?: number }) {
   const t = useTheme();
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} hitSlop={4} android_ripple={{ color: t.line, borderless: true, radius: 24 }}
-    style={({ pressed }) => [s.icon, filled && { backgroundColor: t.accent }, filled && pressed && { transform: [{ scale: 0.94 }] }, disabled && { opacity: 0.4 }]}><Ionicons name={name} size={size} color={color ?? (filled ? t.onAccent : t.text)} /></Pressable>;
+    style={({ pressed }) => [s.icon, filled && fill(t.sun), filled && pressed && { transform: [{ scale: 0.94 }] }, disabled && { opacity: 0.4 }]}><Ionicons name={name} size={size} color={color ?? (filled ? t.onSun : t.text)} /></Pressable>;
 }
 export function Button({ title, onPress, kind = 'main', busy, disabled, icon }: { title: string; onPress: () => void; kind?: 'main' | 'quiet' | 'danger'; busy?: boolean; disabled?: boolean; icon?: Icon }) {
-  const t = useTheme(); const off = !!disabled && !busy; const fg = off ? t.dim : kind === 'main' ? t.onAccent : kind === 'danger' ? t.danger : t.text;
+  const t = useTheme(); const off = !!disabled && !busy; const fg = off ? t.dim : kind === 'main' ? t.onSun : kind === 'danger' ? t.danger : t.text;
   return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ busy: !!busy, disabled: !!(busy || disabled) }} disabled={busy || disabled} onPress={onPress}
-    style={({ pressed }) => [s.button, { backgroundColor: off ? t.high : kind === 'main' ? t.accent : kind === 'danger' ? t.dangerBg : t.high }, pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] }]}>
+    style={({ pressed }) => [s.button, off || kind !== 'main' ? { backgroundColor: !off && kind === 'danger' ? t.dangerBg : t.high } : fill(t.sun), pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }]}>
     {busy ? <ActivityIndicator color={fg} /> : <>{icon && <Ionicons name={icon} size={20} color={fg} />}<T size={16.5} weight="600" color={fg}>{title}</T></>}</Pressable>;
 }
 export function Field({ label, error, onFocus, onBlur, ...p }: TextInputProps & { label: string; error?: string | null }) {
@@ -53,12 +53,20 @@ export function Row({ icon, title, note, onPress, danger, right, on, value }: { 
     <View style={{ flex: 1, gap: 1 }}><T weight="500" color={danger ? t.danger : undefined}>{title}</T>{!!note && <T size={14} dim>{note}</T>}</View>{!!value && <T size={15} dim>{value}</T>}{right}
     {on !== undefined ? <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden><Switch value={on} thumbColor={on ? t.onAccent : t.dark ? t.text : '#FFFFFF'} trackColor={{ true: t.accent, false: t.dim + '66' }} /></View> : onPress && !danger && !right && <Ionicons name="chevron-forward" size={18} color={t.dim} />}</Pressable>;
 }
-/** A colour and initial derived from the name, so chats are easy to tell apart. White on each colour is at least 4.5:1. */
-const HUES = ['#8A4B2A', '#7A5A12', '#4F6B1F', '#1F7050', '#17697A', '#2F5F9E', '#5A53A8', '#8A4690', '#A03E63', '#9A4038'];
-export function Avatar({ name, size = 52, verified }: { name: string; size?: number; verified?: boolean }) {
+/** Soft light in the app's colours behind the top of a screen. */
+export function Glow() {
+  const t = useTheme(); const a = (x: number) => Math.round(x * t.glow * 255).toString(16).padStart(2, '0');
+  return <View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: 380 }, fill(`radial-gradient(circle at 12% 0%, #FF7A70${a(1)} 0%, #FF7A7000 58%), radial-gradient(circle at 92% 6%, #9B6BFF${a(0.95)} 0%, #9B6BFF00 56%), radial-gradient(circle at 55% 0%, #FFC861${a(0.45)} 0%, #FFC86100 50%)`)]} />;
+}
+/** Colours and an initial derived from the name, so chats are easy to tell apart. The name is always written beside it. */
+const HUES = [['#F0503C', '#C2247A'], ['#C2247A', '#7434D6'], ['#7A4BE8', '#3A56D8'], ['#2F7BE8', '#0E8C9C'], ['#0B8F86', '#137A4A'], ['#D9551E', '#B3261E'], ['#B0349E', '#5A3FD0'], ['#3E8E2E', '#0C7F78'], ['#E0457B', '#B8472A'], ['#4668E0', '#8A35C4']] as const;
+export function Avatar({ name, size = 52, verified, ring }: { name: string; size?: number; verified?: boolean; /** Draws a ring around it, bright when there is something new. */ ring?: 'new' | 'quiet' }) {
   const t = useTheme(); let h = 0; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; h = (h ^ (h >>> 15)) >>> 0;
-  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size, borderRadius: size * 0.38, backgroundColor: HUES[h % HUES.length], alignItems: 'center', justifyContent: 'center' }}><RNText allowFontScaling={false} style={{ fontFamily: 'Figtree', color: '#fff', fontSize: size * 0.42, fontWeight: '700' }}>{name[0]?.toUpperCase()}</RNText>
+  const [a, b] = HUES[h % HUES.length]!;
+  const face = <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[{ width: size, height: size, borderRadius: size * 0.38, alignItems: 'center', justifyContent: 'center' }, fill(`linear-gradient(145deg, ${a}, ${b})`)]}><RNText allowFontScaling={false} style={{ fontFamily: 'Figtree', color: '#fff', fontSize: size * 0.42, fontWeight: '700' }}>{name[0]?.toUpperCase()}</RNText>
     {verified && <View style={{ position: 'absolute', right: -3, bottom: -3, padding: 1.5, borderRadius: 20, backgroundColor: t.bg }}><Ionicons name="shield-checkmark" size={size * 0.27} color={t.calm} /></View>}</View>;
+  if (!ring) return face;
+  return <View style={[{ padding: 3, borderRadius: size * 0.38 + 6 }, ring === 'new' ? fill('linear-gradient(135deg, #FFC861, #FF6B7A 50%, #A56BFF)') : { backgroundColor: t.line }]}><View style={{ padding: 3, borderRadius: size * 0.38 + 3, backgroundColor: t.bg }}>{face}</View></View>;
 }
 export function Empty({ icon, title, note, children }: { icon?: Icon; title: string; note: string; children?: ReactNode }) {
   const t = useTheme(); return <View style={s.empty}>{icon ? <View style={{ width: 84, height: 84, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: t.calmBg }}><Ionicons name={icon} size={38} color={t.calm} /></View> : <Logo size={120} alive />}<T size={23} weight="700" style={{ textAlign: 'center' }}>{title}</T><T dim style={{ textAlign: 'center', maxWidth: 320 }}>{note}</T>{children && <View style={{ alignSelf: 'stretch', marginTop: 8 }}>{children}</View>}</View>;
