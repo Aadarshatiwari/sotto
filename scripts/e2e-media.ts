@@ -7,6 +7,7 @@ const a = new Device('emulator-5570', 'a'), b = new Device('emulator-5572', 'b')
 const ok = (what: string) => { passed++; console.log(`PASS ${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s  ${what}`); };
 const sql = (q: string) => execFileSync('docker', ['compose', '--env-file', 'infra/.env', '-f', 'infra/compose.yaml', 'exec', '-T', 'postgres', 'psql', '-U', 'sotto', '-Atc', q], { encoding: 'utf8' }).trim();
 const until = async (what: string, f: () => boolean) => { for (let i = 0; i < 60; i++) { if (f()) return; await sleep(500); } throw new Error('timed out: ' + what); };
+const playing = (d: Device) => { const uid = /uid:(\d+)/.exec(d.sh(`pm list packages -U ${APP}`))?.[1]; return !!uid && new RegExp(`u/pid:${uid}/.*state:started`).test(d.sh('dumpsys audio')); };
 const objects = () => Number(sql('SELECT (SELECT count(*) FROM media_objects) + (SELECT count(*) FROM storage_deletions)'));
 
 // A JPEG carrying EXIF with a recognisable description and GPS position.
@@ -38,5 +39,6 @@ b.back();
 a.sh(`screenrecord --time-limit 4 --size 720x1280 ${clip}`); scan(clip); await sleep(1500);
 await attach(/^Video taken|^Video,|Video.*\d/); await b.see(/^Video, \d+:\d\d\. Open/, 90_000); await until('video deleted', () => objects() === 0); await b.tap(/^Video, .*Open/); await sleep(2500); b.shot('video'); b.back(); ok('video is compressed, sent, received, and removed from the server');
 await a.voice(); await b.see(/^Play voice note/, 60_000); await b.tap(/^Play voice note/); await sleep(700);
-{ const uid = /uid=?:?\s*(\d+)/.exec(b.sh(`pm list packages -U ${APP}`))?.[1]; if (!uid || !new RegExp(`u/pid:${uid}/.*state:started`).test(b.sh('dumpsys audio'))) throw new Error('voice note is not playing'); } ok('voice note arrives and plays');
+if (!playing(b)) throw new Error('voice note is not playing'); ok('voice note arrives and plays');
+await sleep(3000); a.sh('cmd audio set-ringer-mode VIBRATE'); try { await a.tap(/^Play voice note/); await sleep(700); if (!playing(a)) throw new Error('no sound on vibrate after recording'); } finally { a.sh('cmd audio set-ringer-mode NORMAL'); } ok('voice note plays on vibrate, also after recording one');
 console.log(`${passed} media checks passed in ${((Date.now() - t0) / 1000).toFixed(0)}s`);

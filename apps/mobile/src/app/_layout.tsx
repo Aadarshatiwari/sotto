@@ -1,6 +1,7 @@
 import '../lib/push.ts';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Stack } from 'expo-router';
+import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -26,7 +27,7 @@ export default function Layout() {
     if (x === 'active') { void clearNotifications(); if (lock && left.current && Date.now() - left.current > 30_000) setOpen(false); }
   }); return () => s.remove(); }, [lock]);
   const ready = phase === 'signedOut' || (phase === 'ready' && prefs);
-  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: t.bg }}><SafeAreaProvider><StatusBar style={t.dark ? 'light' : 'dark'} />
+  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: t.bg }}><SafeAreaProvider><StatusBar style={t.dark ? 'light' : 'dark'} /><NavigationBar style={t.dark ? 'light' : 'dark'} />
     {phase === 'broken' ? <Screen><Empty icon="alert-circle-outline" title="Sotto can’t open its secure storage" note="Your messages were not opened without encryption. Restart your phone and try again. If this keeps happening, clear the app’s data in system settings. That erases your history." /></Screen>
       : !ready ? <Screen><Loading label="Opening Sotto" /></Screen>
       : phase === 'ready' && lock && !open ? <Locked onOpen={() => setOpen(true)} />

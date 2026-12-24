@@ -10,6 +10,7 @@ import type { Att } from '../../core/db.ts';
 import { db, useQuery } from '../../lib/app.ts';
 import { openCopy, photoData } from '../../lib/media.ts';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import type { Msg } from '../../core/db.ts';
 import { ask } from '../../ui/Dialog.tsx';
@@ -22,7 +23,7 @@ export default function Viewer() {
   const m = useQuery(() => db.get<Msg & { username: string }>('SELECT m.*, c.username FROM messages m JOIN chats c ON c.peer = m.peer WHERE m.id = ?', id), [id]);
   if (bad || a === null || (a && !a.file)) return <Screen title=""><Empty icon="image-outline" title="Can’t show this" note="The file is missing or damaged." /></Screen>;
   // Always black, in both themes, so the picture is all there is.
-  return <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }}><StatusBar style="light" />
+  return <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }}><StatusBar style="light" /><NavigationBar style="light" />
     <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingHorizontal: 8, gap: 6 }}><IconButton name="arrow-back" color="#fff" label="Back" onPress={goBack} /><View style={{ flex: 1 }}>{m && <><T size={17} weight="600" color="#fff" numberOfLines={1}>{m.mine ? 'You' : m.username}</T><T size={13} color="#C9CDD3">{day(m.at)}, {time(m.at)}</T></>}</View>{src && <IconButton name="download-outline" color="#fff" label="Save to gallery" onPress={save} />}</View>
     {!src || !a ? <Loading /> : a.kind === 'photo' ? <Zoom uri={src} /> : <Player uri={src} />}</SafeAreaView>;
 }

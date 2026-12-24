@@ -33,6 +33,8 @@ const config: ExpoConfig = {
     ['expo-camera', { cameraPermission: 'Scan a safety code.' }],
     ['expo-audio', { microphonePermission: 'Record voice notes.', enableBackgroundPlayback: false }],
     ['expo-local-authentication', { faceIDPermission: 'Unlock Sotto.' }],
+    // Otherwise Android puts a pale bar behind the back, home and recents buttons.
+    ['expo-navigation-bar', { enforceContrast: false }],
     'expo-video', 'expo-image', 'expo-sharing', 'expo-notifications',
     './plugins/withPrivateStorage.js', './plugins/withDesugaring.js',
   ],
