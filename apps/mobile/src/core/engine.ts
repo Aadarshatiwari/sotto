@@ -144,7 +144,7 @@ export class Engine {
   private async contacts(): Promise<void> {
     const { db, api } = this.d; const list = await api.contacts();
     await db.tx(async () => {
-      for (const c of list) await db.run('INSERT INTO chats (peer, username, state) VALUES (?,?,?) ON CONFLICT (peer) DO UPDATE SET username = excluded.username, state = excluded.state', c.id, c.username, c.state);
+      for (const c of list) await db.run('INSERT INTO chats (peer, username, state, since) VALUES (?,?,?,?) ON CONFLICT (peer) DO UPDATE SET username = excluded.username, since = CASE WHEN state <> excluded.state THEN excluded.since ELSE since END, state = excluded.state', c.id, c.username, c.state, this.d.now());
       const ids = JSON.stringify(list.map((c) => c.id));
       await db.run("UPDATE chats SET state = 'removed' WHERE peer NOT IN (SELECT value FROM json_each(?))", ids);
       await db.run("DELETE FROM chats WHERE state = 'removed' AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.peer = chats.peer)");

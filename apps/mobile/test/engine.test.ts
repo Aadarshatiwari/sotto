@@ -93,7 +93,7 @@ test('a photo is uploaded, fetched, verified, then removed from the server', asy
   const id = (await b.msgs())[0]!.id; await a.engine.deleteForEveryone(id); await a.sync(); await b.sync(); expect(b.disk.size).toBe(0); expect(a.disk.size).toBe(0);
 });
 test('an older database is upgraded without losing messages, and a voice waveform arrives', async () => {
-  const { a, b } = await pair(); await a.engine.sendText(b.id, 'old'); await a.db.run('ALTER TABLE attachments DROP COLUMN wave'); await a.db.run('ALTER TABLE chats DROP COLUMN nick'); await a.db.run('PRAGMA user_version = 1');
+  const { a, b } = await pair(); await a.engine.sendText(b.id, 'old'); await a.db.run('ALTER TABLE attachments DROP COLUMN wave'); await a.db.run('ALTER TABLE chats DROP COLUMN nick'); await a.db.run('ALTER TABLE chats DROP COLUMN since'); await a.db.run('PRAGMA user_version = 1');
   await migrate(a.db, async (q) => { await a.db.run(q); }); expect((await a.msgs())[0]!.text).toBe('old');
   a.disk.set('x.enc', 'cipherdata'); await a.engine.sendFile(b.id, { ...file('cipherdata'), kind: 'voice', wave: '0599' }); await a.sync(); await a.sync(); await b.sync();
   expect((await b.db.get<{ wave: string }>('SELECT wave FROM attachments'))!.wave).toBe('0599');
@@ -140,4 +140,9 @@ test('a nickname survives a contact refresh, can be removed, and never leaves th
   const { a, b, s } = await pair(); await a.engine.setNick(b.id, '  Bestie  '); await a.engine.sendText(b.id, 'x'); await a.engine.sync();
   const nick = async () => (await a.db.get<{ nick: string | null }>('SELECT nick FROM chats WHERE peer = ?', b.id))?.nick; expect(await nick()).toBe('Bestie');
   expect(s.sentBodies.length).toBeGreaterThan(0); expect(s.sentBodies.join()).not.toContain('Bestie'); await a.engine.setNick(b.id, ' '); expect(await nick()).toBe(null);
+});
+test('a chat remembers when the contact was added, not when it was last checked', async () => {
+  const { a, b } = await pair(); const since = async () => (await a.db.get<{ since: number }>('SELECT since FROM chats WHERE peer = ?', b.id))?.since;
+  a.contacts = [{ ...a.contacts[0]!, state: 'outgoing' }]; await a.sync(); a.now += 60_000; const accepted = a.now;
+  a.contacts = [{ ...a.contacts[0]!, state: 'accepted' }]; await a.sync(); expect(await since()).toBe(accepted); a.now += 60_000; await a.sync(); expect(await since()).toBe(accepted);
 });

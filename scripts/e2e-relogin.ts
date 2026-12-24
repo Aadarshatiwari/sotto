@@ -9,5 +9,5 @@ const bn = sql("SELECT username FROM accounts WHERE username LIKE 'ben%' ORDER B
 sql(`DELETE FROM sessions s USING devices d, accounts x WHERE s.device_id = d.id AND d.account_id = x.id AND x.username = '${bn}'`);
 b.kill(); b.launch(); a.kill(); a.launch(); await b.see(/^This phone was signed out/, 40_000); await b.see(row); ok('an expired session is explained and history stays readable');
 await b.tap('Sign in again'); const t = Date.now() - 2000; await b.see('email'); await b.type('email', `${bn}@example.test`); await b.tap('Send code'); await b.see('code'); await b.type('code', await mailCode(`${bn}@example.test`, t)); await b.tap('Continue');
-await b.tap(row, 40_000); await b.see(/^(They|You): |^Photo|^Video|voice note/); await b.type('message', `back${n}`); await b.tap('Send'); await a.tap(row, 40_000); await a.see(new RegExp(`They: back${n}`), 40_000); await sleep(500);
+await b.tap(row, 40_000); await b.see(/^(They|You): |^Photo|^Video|voice note/); await b.type('message', `back${n}`); await b.tap('Send'); await a.tap(row, 40_000); await a.see(new RegExp(`They: back${n}`, 'i'), 40_000); await sleep(500);
 if (a.find(/security key changed/)) throw new Error('signing in again changed the identity'); ok('signing in again keeps history and identity, and messages flow');

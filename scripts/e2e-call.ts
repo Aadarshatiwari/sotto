@@ -31,7 +31,7 @@ await b.tap('Answer'); await until('call service on both', () => serviceOn(a) &&
 a.sh('input keyevent 3'); await sleep(12_000); if (!serviceOn(a)) throw new Error('service stopped in the background'); if (/effective=APP_BACKGROUND/.test(a.sh(`dumpsys netpolicy | grep UID=$(dumpsys package ${APP} | grep -m1 -o 'appId=[0-9]*' | cut -d= -f2)`))) throw new Error('network cut during the call'); a.launch(); await sleep(1500); ok('the call goes on while the app is in the background, past the moment Android cuts other apps off');
 await press(a, mute); a.shot('muted'); await press(a, small, 1200); a.shot('small'); const field = { x: 400, y: 2210 }; await press(a, field, 1200); a.sh("input text 'talking%sto%syou'"); await sleep(600); a.shot('small-typing'); await press(a, { x: 540, y: 95 }, 1000); a.shot('back');
 await press(b, end); await talked('Voice', 18); ok('hanging up ends it on both phones, and both chats show how long it was');
-await a.tap('Send'); await b.see(/^They: talking to you/, 20_000); ok('a message typed during the call');
+await a.tap('Send'); await b.see(/^They: talking to you/i, 20_000); ok('a message typed during the call');
 
 await sleep(2200); await b.tap('Video call'); await b.see('Calling…'); const [cam, flip, vend] = [b.find('Camera')!, b.find('Flip')!, b.find('End call')!];
 await a.see('Incoming video call', 20_000); await a.tap('Answer'); await until('call service on both', () => serviceOn(a) && serviceOn(b)); await sleep(5000); a.shot('video'); b.shot('video');

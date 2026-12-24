@@ -23,6 +23,8 @@ const MIGRATIONS = [
    CREATE TABLE settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);`,
   `ALTER TABLE attachments ADD COLUMN wave TEXT;`,
   `ALTER TABLE chats ADD COLUMN nick TEXT;`,
+  // When the contact last changed state (request, accepted): places a chat without messages in the list.
+  `ALTER TABLE chats ADD COLUMN since INTEGER NOT NULL DEFAULT 0;`,
 ];
 export async function migrate(db: Db, exec: (sql: string) => Promise<void>): Promise<void> {
   const v = (await db.get<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
@@ -30,7 +32,7 @@ export async function migrate(db: Db, exec: (sql: string) => Promise<void>): Pro
 }
 
 /** nick is a name this phone's owner chose. It is never sent anywhere. */
-export type Chat = { peer: string; username: string; nick: string | null; state: 'accepted' | 'incoming' | 'outgoing' | 'blocked' | 'removed'; ttl: number; paused: number; reset_at: number };
+export type Chat = { peer: string; username: string; nick: string | null; state: 'accepted' | 'incoming' | 'outgoing' | 'blocked' | 'removed'; ttl: number; paused: number; reset_at: number; since: number };
 export const nameOf = (c: { nick?: string | null; username: string }) => c.nick || c.username;
 export type MsgState = 'queued' | 'sent' | 'delivered' | 'read' | 'failed' | 'expired' | 'received';
 export type Msg = { id: string; peer: string; mine: number; kind: 'msg' | 'deleted' | 'unreadable' | 'key_changed' | 'timer' | 'call'; text: string; at: number; state: MsgState; reply_to: string | null; ttl: number; expires_at: number | null; read: number };

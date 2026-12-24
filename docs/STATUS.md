@@ -9,7 +9,7 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 | What | How | Result |
 |---|---|---|
 | Server: accounts, isolation between users, keys, delivery, media deletion, blocking, rate limits, leak scan, short-lived relay access for calls | `npm test -w @sotto/server` (real PostgreSQL, SeaweedFS, libsignal clients) | 34/34 |
-| App logic: queue, crashes, retries, hostile content, timers, transfers, call logic | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto, a stand-in server and stand-in call media** | 46/46 |
+| App logic: queue, crashes, retries, hostile content, timers, transfers, call logic | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto, a stand-in server and stand-in call media** | 47/47 |
 | Encryption on Android: tampering, replay, order, key change, file encryption, video conversion | `:secure-core:connectedDebugAndroidTest` (real libsignal, SQLCipher, libsodium) | 19/19 |
 | Text: sign-up, requests, offline both ways, read state, safety numbers, delete for everyone, scans of server, phone files and logs | `scripts/e2e.ts` | 14/14 |
 | Photo, video, voice note; GPS and description removed from a photo; server copy deleted; photo opens offline after a restart; voice note plays on vibrate | `scripts/e2e-media.ts` | 7/7 |
@@ -50,8 +50,8 @@ The 30-day expiry was tested by changing timestamps, not by waiting.
 - Calls on real phones: sound, echo, real cameras, headphones and Bluetooth, battery, and smoothness at 30 pictures a second.
 - **Calls ring only while Sotto is open.** Android cuts a background app's network after about 5 seconds, so ringing needs Firebase push. Calls outside the home network also need a public relay.
 - A GIF forwarded with the keyboard open was once hidden behind it. The fix is reasoned: the fault did not come back in 8 tries without it.
-- The chat list fixes have no test of their own.
-- Version 0.4 on a real phone. On emulators the full test (38/38), the features (11/11), the gestures (6/6) and the calls (14/14) passed on the same code, built for the local server. Smoothness films were made for 0.3.1, and films showed no jumps when opening a chat, opening the keyboard or sending.
+- The chat list keeping the newest chat in view was seen on an emulator but has no test of its own.
+- Version 0.4 on a real phone. On emulators the full test (38/38), the features (11/11), the gestures (6/6) and the calls (14/14) passed on the exact file on the download page. Smoothness films were made for 0.3.1, and films showed no jumps when opening a chat, opening the keyboard or sending.
 - Push notifications: only the payload is tested. Needs a Firebase project. **Without it, messages arrive only while the app is running.**
 - More than one real phone model, Android versions other than 17, and processors other than arm64.
 - Block and report buttons in the app (the server side is tested).

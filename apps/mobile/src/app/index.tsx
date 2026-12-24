@@ -20,7 +20,7 @@ export const preview = (m: { mkind: Msg['kind'] | null; text?: string | null; mi
 export default function Chats() {
   const t = useTheme(); const [find, setFind] = useState('');
   const all = useQuery(() => db.all<Item>(`SELECT c.*, m.text, m.at, m.mine, m.id mid, m.kind mkind, m.state mstate, CASE WHEN a.mime = 'image/gif' THEN 'gif' ELSE a.kind END akind, (SELECT count(*) FROM messages u WHERE u.peer = c.peer AND u.read = 0 AND u.mine = 0) unread
-    FROM chats c LEFT JOIN messages m ON m.id = (SELECT id FROM messages x WHERE x.peer = c.peer ORDER BY x.at DESC, x.rowid DESC LIMIT 1) LEFT JOIN attachments a ON a.msg_id = m.id WHERE c.state <> 'blocked' ORDER BY c.state = 'incoming' DESC, (c.state = 'accepted' AND m.at IS NULL) DESC, m.at DESC NULLS LAST, c.username`), []);
+    FROM chats c LEFT JOIN messages m ON m.id = (SELECT id FROM messages x WHERE x.peer = c.peer ORDER BY x.at DESC, x.rowid DESC LIMIT 1) LEFT JOIN attachments a ON a.msg_id = m.id WHERE c.state <> 'blocked' ORDER BY c.state = 'incoming' DESC, coalesce(m.at, c.since) DESC, c.username`), []);
   const list = all?.filter((c) => c.username.includes(find.trim().toLowerCase()) || !!c.nick?.toLowerCase().includes(find.trim().toLowerCase()));
   const people = (all ?? []).filter((c) => c.state === 'accepted').slice(0, 15);
   const go = (f: () => Promise<unknown>) => act(f).catch(() => ask('Couldn’t do that', 'Check your connection and try again.'));
