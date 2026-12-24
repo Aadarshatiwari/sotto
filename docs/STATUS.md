@@ -17,6 +17,7 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 | Document, app lock with a PIN, light theme and 1.6x text | `scripts/e2e-ui.ts` | 5/5 |
 | Files at rest, storage screen, reaction, reply, timer setting, new phone, key-change warning, account deletion | `scripts/e2e-account.ts` | 10/10 |
 | New design: chat search, swipe to reply, links ask before opening, jump to latest, moving video plays, swipe down closes a photo, voice note plays | `scripts/look3.ts`, then `scripts/look4.ts`; other screens checked by eye from `look.ts` and `look2.ts` | passed |
+| Updating from the previous version (old database): chat and voice note survive, and a new message arrives | by script on two emulators, once | passed |
 | Release build: 63 MB APK (arm64), 16 KB aligned, refuses non-https server when `SOTTO_RELEASE=1`, colour contrast at least 4.5:1 | build tools and scripts | passed |
 | One real Android phone (model not recorded) with an emulator, over Wi-Fi: sign-up, contact request, text both ways, photo from the in-app camera, 6-second voice note played in full, server copies deleted | by hand, `scripts/phone.sh` | passed |
 | Same phone: message written offline sends itself later, app lock, scanning the safety-number QR code | by hand, **reported by the owner**, not observed by a test | worked |
