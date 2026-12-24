@@ -3,14 +3,21 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
-  "engines": { "node": ">=24.3.0" },
-  "workspaces": ["apps/*", "packages/*"],
+  "engines": {
+    "node": ">=24.3.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "up": "node scripts/env.ts && docker compose --env-file infra/.env -f infra/compose.yaml up -d --build --wait",
     "down": "docker compose --env-file infra/.env -f infra/compose.yaml down",
     "logs": "docker compose --env-file infra/.env -f infra/compose.yaml logs -f server",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "audit:prod": "npm audit --omit=dev --audit-level=high"
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "build:android:local": "scripts/build-android.sh",
+    "e2e": "node scripts/e2e.ts apps/mobile/android/app/build/outputs/apk/release/app-release.apk && node scripts/e2e-media.ts && node scripts/e2e-account.ts"
   }
 }

@@ -146,8 +146,9 @@ export class Engine {
     if (!chat.paused && (await crypto.peer(e.from)).changed) await db.tx(() => this.pause(e.from));
     let parsed;
     try { parsed = sealed.safeParse(JSON.parse(r.text)); } catch { return; }
-    // A contact's app may be hostile: anything malformed or mislabelled is dropped.
-    if (!parsed.success || parsed.data.id !== e.clientMsgId) return;
+    // A contact's app may be hostile: anything malformed is dropped. The id inside the encryption is the one that counts;
+    // the server's copy of it is only a hint for resend requests, so a mismatch must not lose the message.
+    if (!parsed.success) return;
     const { id, c } = parsed.data; const at = Math.min(parsed.data.at, now());
     await db.tx(() => this.apply(e.from, id, at, c));
     await this.emptyTrash();

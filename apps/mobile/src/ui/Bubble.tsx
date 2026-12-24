@@ -51,7 +51,10 @@ function Attachment({ a }: { a: Att }) {
 function Picture({ a }: { a: Att }) {
   const [src, setSrc] = useState<string | null>(null); const show = a.kind === 'photo' && !!a.file;
   useEffect(() => { let live = true; setSrc(null); if (show) photoData(a).then((d) => { if (live) setSrc(d); }, () => {}); return () => { live = false; }; }, [a.msg_id, a.file]);
-  return <Image source={src ? { uri: src } : null} placeholder={a.thumb ? { uri: `data:image/jpeg;base64,${a.thumb}` } : null} cachePolicy="memory" placeholderContentFit="cover" contentFit="cover" transition={150} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />;
+  const fill = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const;
+  // Not the "placeholder" option: it ignores cachePolicy and writes the decrypted preview to a disk cache.
+  return <>{!!a.thumb && <Image source={{ uri: `data:image/jpeg;base64,${a.thumb}` }} cachePolicy="memory" contentFit="cover" blurRadius={src ? 0 : 3} style={fill} />}
+    {src && <Image source={{ uri: src }} cachePolicy="memory" contentFit="cover" transition={150} style={fill} />}</>;
 }
 function Voice({ a, note }: { a: Att; note?: string }) {
   const t = useTheme(); const player = useAudioPlayer(null); const s = useAudioPlayerStatus(player); const [copy, setCopy] = useState<Awaited<ReturnType<typeof openCopy>> | null>(null);

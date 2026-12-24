@@ -1,0 +1,49 @@
+# Release guide
+
+Nothing here has been done yet unless [STATUS.md](STATUS.md) says so. Steps marked **owner** need your accounts, money or decisions.
+
+## Before any public release
+1. **Owner:** commission an independent security audit covering `modules/secure-core`, `src/core/engine.ts`, the server and the threat model. Fix the findings.
+2. **Owner:** get licensing advice on AGPL-3.0 together with Google's FCM library, and on the App Store if you want iOS.
+3. **Owner:** check that the name "Sotto" is free to use. It is a working name and no trademark search was done.
+4. **Owner:** publish a privacy policy, terms and an abuse contact. Section 3 of the threat model lists what the server sees.
+5. Test on several real phones, including an older one and one from a maker with strict battery limits.
+
+## Server
+1. Run `apps/server/Dockerfile` behind a reverse proxy that ends TLS and passes WebSockets. The server itself speaks plain HTTP and must not be reachable directly.
+2. Set `NODE_ENV=production`, `TRUST_PROXY_HOPS` (exact number of proxies) and the variables in `infra/.env.example`. `S3_PUBLIC_ENDPOINT` must be https. Production refuses to start otherwise.
+3. Use managed PostgreSQL and S3-compatible storage. Keep the bucket private. Turn off object versioning, or deleted media will survive.
+4. Add a 31-day bucket lifecycle rule and abort incomplete uploads after 2 days, as a second line behind the cleanup job.
+5. Keep database backups 7 days at most: they contain rows users have deleted.
+6. Keep `EMAIL_PEPPER` safe and separate from the database. Losing it locks every account out; leaking it with the database exposes emails to guessing.
+7. Run **one** server process. Sockets and rate limits are in memory; several processes need shared state first.
+8. Turn off or shorten request logs at the proxy and host, which record IP addresses.
+9. Use a real mail provider for `SMTP_URL` and set `MAIL_FROM`.
+
+## Push notifications
+1. **Owner:** create a Firebase project with an Android app for `app.sotto.messenger`.
+2. Build with `GOOGLE_SERVICES_JSON=/path/to/google-services.json`. Put the service account JSON in the server's `FCM_SERVICE_ACCOUNT_JSON`. Commit neither.
+3. Test with the app closed, the phone locked, and after a reboot.
+
+## Android build
+1. **Owner:** create an upload key and keep a backup:
+   `keytool -genkeypair -v -keystore sotto-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`
+2. Build:
+
+       cd apps/mobile
+       export SOTTO_RELEASE=1 SOTTO_API_URL=https://your-server EXPO_PUBLIC_SOURCE_URL=https://your-public-source
+       npx expo prebuild -p android --clean
+       cd android && ./gradlew :app:bundleRelease \
+         -Pandroid.injected.signing.store.file=/path/sotto-upload.jks -Pandroid.injected.signing.store.password=... \
+         -Pandroid.injected.signing.key.alias=upload -Pandroid.injected.signing.key.password=...
+
+   Without the signing options Expo's template signs with a **public debug key**. Never distribute that build.
+3. Run the native tests and the two-emulator test against the same commit.
+4. Raise `versionCode` in `app.config.ts` for every upload.
+5. **Owner:** Play Console account, data-safety form (from section 3 of the threat model), content rating, and Play's testing requirements for new accounts.
+
+## AGPL
+Publish the exact source of every version you distribute, including build scripts, and set `EXPO_PUBLIC_SOURCE_URL` so the app links to it.
+
+## iOS
+Not built. It needs Xcode, a Swift implementation of the `SecureCore` interface in `modules/secure-core/src/index.ts`, and the licensing answer above.

@@ -73,6 +73,10 @@ test('deleting an account removes every trace', async () => {
   }
   expect((await b.api('GET', '/v1/contacts')).body).toEqual([]);
 });
+test('no response may be cached', async () => {
+  const c = await new Client(w, 'cache').signUp();
+  for (const p of ['/health', '/v1/contacts', '/v1/users/cache', '/nope']) expect((await fetch(w.url + p, { headers: { authorization: `Bearer ${c.session}` } })).headers.get('cache-control'), p).toBe('no-store');
+});
 test('rate limits apply', async () => {
   const strict = await world({ scale: 1 });
   const s = [];

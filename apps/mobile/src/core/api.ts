@@ -30,7 +30,7 @@ export class HttpApi implements Api {
     const t = this.token(); const abort = new AbortController(); const timer = setTimeout(() => abort.abort(), 20_000);
     let status: number, text: string;
     try {
-      const r = await fetch(this.base + path, { method, signal: abort.signal, headers: { ...(t ? { authorization: `Bearer ${t}` } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const r = await fetch(this.base + path, { method, signal: abort.signal, cache: 'no-store', headers: { 'cache-control': 'no-store', ...(t ? { authorization: `Bearer ${t}` } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       status = r.status; text = await r.text();
     } catch { throw new OfflineError('offline'); } finally { clearTimeout(timer); }
     if (status >= 500 || status === 429) throw status === 429 ? new HttpError(429, 'rate_limited') : new OfflineError('server');

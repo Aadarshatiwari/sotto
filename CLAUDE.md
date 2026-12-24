@@ -10,6 +10,8 @@ Read `docs/PLAN.md` and `docs/THREAT_MODEL.md` before changing anything that tou
   - `./gradlew :secure-core:connectedDebugAndroidTest -PreactNativeArchitectures=arm64-v8a` (needs an emulator)
   - `./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a`
 - Set `JAVA_HOME` to JDK 17 and `ANDROID_HOME` to the SDK. `android/` is generated: change `app.config.ts` or `plugins/` instead.
+- `npm run build:android:local` then `npm run e2e`: the real app on emulators `emulator-5570` and `emulator-5572` against the local server. This build allows http and is debug-signed: never distribute it.
+- After changing server code run `npm run up` again, or the container keeps the old version.
 
 ## Security rules
 1. Never write our own cryptography or protocol. Only libsignal, libsodium and SQLCipher.
@@ -22,6 +24,8 @@ Read `docs/PLAN.md` and `docs/THREAT_MODEL.md` before changing anything that tou
 8. Push payloads and notifications carry no text, names or identifiers.
 9. No secrets in Git, no sensitive data in logs, TLS in production.
 10. Pin crypto dependencies exactly. After an upgrade re-run every native test, and re-check the argument order noted in `Vault.kt`.
+11. Decrypted images must use `cachePolicy="memory"` and never the `placeholder` option of expo-image, which writes to disk.
+12. API responses must not be cached. The end-to-end test scans the phone's files for both.
 
 ## Working rules
 - Never claim something works without running it. Say what is a stand-in (`apps/mobile/test/world.ts` uses fake crypto).

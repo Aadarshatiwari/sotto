@@ -45,6 +45,8 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
   app.addHook('onResponse', async (req, reply) => {
     app.log.info({ id: req.id, route: req.routeOptions.url ?? 'unknown', method: req.method, status: reply.statusCode, ms: Math.round(reply.elapsedTime) });
   });
+  // Phones keep an unencrypted HTTP cache unless told not to.
+  app.addHook('onSend', async (_req, reply) => { reply.header('cache-control', 'no-store'); });
   app.setErrorHandler((err, req, reply) => {
     const e = err as { status?: number; statusCode?: number; code?: string; name?: string };
     if (err instanceof ApiError) return reply.code(err.status).send({ error: err.code });

@@ -1,6 +1,6 @@
 # [APP NAME]: architecture and build plan
 
-Status: **draft, awaiting approval** (milestone 0, 24 December 2026). No application code exists yet.
+Status: **approved and built** (24 December 2026). [STATUS.md](STATUS.md) records what was verified. Changes made while building are listed in section 12.
 Read with [THREAT_MODEL.md](THREAT_MODEL.md). Facts marked **[verified]** were checked on this machine or
 at the primary source on that date. **[to check]** items have a milestone where they are settled.
 
@@ -264,3 +264,13 @@ as original proposals.
 - MinIO notice: https://github.com/minio/minio; SeaweedFS: https://github.com/seaweedfs/seaweedfs
 
 The formal-analysis papers and OpenMLS audit were read as search summaries, not in full.
+
+## 12. Changes made while building
+
+- **Name:** working name "Sotto". The plan's questions were answered with the recommended defaults: AGPL-3.0, Android first, empty FCM wake-ups.
+- **WebSocket carries only hints** ("something is waiting"). All data moves over HTTP, so there is one code path to secure and test.
+- **Plain SQL with `pg`** instead of kysely and node-pg-migrate. The queries are few, and it removes two dependencies.
+- **Session token and message-database key live in the native vault**, so `expo-secure-store` was dropped.
+- **Media transfers run in native code**, streaming between disk and socket with resume.
+- **`one_time_prekeys`, `signed_prekeys` and `kyber_prekeys` became one `prekeys` table** with a `kind` column. `storage_deletions` was added: a database trigger queues every removed file, so a storage outage delays deletion but cannot lose it.
+- **Envelopes also carry the sender's random message ID**, so a phone that cannot decrypt a message can ask for it again.

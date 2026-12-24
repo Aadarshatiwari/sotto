@@ -55,12 +55,16 @@ test('endless decryption failures do not loop', async () => {
 });
 test('hostile content is dropped without stopping the queue', async () => {
   const { s, a, b } = await pair(); const mine = await b.engine.sendText(a.id, 'mine'); await b.sync(); await a.sync(); const id = randomUUID();
-  inject(s, a, b, 'not json'); inject(s, a, b, { v: 1, id: randomUUID(), at: 1, c: { t: 'msg', text: 'wrong id' } }, id);
+  inject(s, a, b, 'not json'); inject(s, a, b, { v: 2, id, at: 1, c: { t: 'msg', text: 'unknown version' } }, id);
   inject(s, a, b, { v: 1, id, at: 1, c: { t: 'msg', text: 'x'.repeat(9000) } }, id); inject(s, a, b, { v: 1, id, at: 1, c: { t: 'delete', target: mine } }, id);
   inject(s, a, b, { v: 1, id: mine, at: 1, c: { t: 'msg', text: 'overwrite' } }, mine); inject(s, a, b, { v: 1, id, at: 9e15, c: { t: 'msg', text: 'from the future' } }, id);
   await b.sync();
   expect((await b.msgs()).map((m) => m.text).sort()).toEqual(['from the future', 'mine']);
   expect((await b.db.get<{ at: number }>('SELECT max(at) at FROM messages'))!.at).toBeLessThanOrEqual(b.now); expect(s.queue.get(b.id)).toHaveLength(0);
+});
+test('a wrong id from the server does not lose a message', async () => {
+  const { s, a, b } = await pair(); const id = randomUUID(); inject(s, a, b, { v: 1, id, at: 1, c: { t: 'msg', text: 'kept' } }, randomUUID()); await b.sync();
+  expect(await b.msgs()).toMatchObject([{ id, text: 'kept' }]);
 });
 test('messages from someone who is not a contact are ignored', async () => {
   const { s, a, b } = await pair(); await a.engine.sendText(b.id, 'hi'); await a.sync(); b.contacts = []; await b.sync();

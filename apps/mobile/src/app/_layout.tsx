@@ -30,7 +30,8 @@ export default function Layout() {
       : !ready ? <Screen><Loading label="Opening Sotto" /></Screen>
       : phase === 'ready' && lock && !open ? <Locked onOpen={() => setOpen(true)} />
       : <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, animation: 'slide_from_right' }}>
-          <Stack.Protected guard={phase === 'ready'}><Stack.Screen name="index" /><Stack.Screen name="photo/[id]" options={{ animation: 'fade' }} /></Stack.Protected>
+          <Stack.Protected guard={phase === 'ready'}>{/* Every private screen must be listed: a route that is not listed here is reachable while signed out. */}
+            <Stack.Screen name="index" />{['add', 'settings', 'storage', 'chat/[peer]', 'contact/[peer]', 'verify/[peer]'].map((n) => <Stack.Screen key={n} name={n} />)}<Stack.Screen name="photo/[id]" options={{ animation: 'fade' }} /></Stack.Protected>
           <Stack.Protected guard={phase === 'signedOut'}><Stack.Screen name="welcome" /></Stack.Protected>
         </Stack>}
   </SafeAreaProvider></GestureHandlerRootView>;

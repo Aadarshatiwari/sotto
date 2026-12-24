@@ -1,7 +1,6 @@
 # [APP NAME]: threat model
 
-Status: **draft, awaiting approval** (24 December 2026). This describes intended behaviour; nothing is built or
-tested yet. The app must have an independent security audit before public release.
+Status: built (24 December 2026). [STATUS.md](STATUS.md) says which claims were tested and how. The app must have an independent security audit before public release.
 
 ## 1. What we protect
 
@@ -32,7 +31,7 @@ tested yet. The app must have an independent security audit before public releas
 - Public keys, registration ID and push token
 - Contact requests, accepted contacts and blocks: **effectively the user's social graph**
 - Reports: who reported whom and the reason
-- For each waiting message: sender, recipient, time, encryption message type and padded size
+- For each waiting message: sender, recipient, time, encryption message type, a random message ID and padded size
 - For each waiting file: owner, recipient, time, size and whether it was downloaded
 - Session creation and last-used times
 

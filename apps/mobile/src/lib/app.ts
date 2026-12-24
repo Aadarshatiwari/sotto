@@ -54,9 +54,9 @@ async function openDb(): Promise<void> {
     uri: (n) => mediaFile(n).uri, remove: async (n) => { const f = mediaFile(n); if (f.exists) f.delete(); },
     freeBytes: () => Paths.availableDiskSpace, size: (n) => { const f = mediaFile(n); return f.exists ? (f.size ?? -1) : -1; } } });
 }
-/** Removes decrypted leftovers, for example after a crash while a video was open. */
+/** Removes decrypted leftovers, for example after a crash while a video was open. The library caches should stay empty; clearing them is a second line. */
 export function clearTemporary(): void {
-  for (const n of ['open', 'ImagePicker', 'ImageManipulator', 'DocumentPicker', 'Audio', 'Camera']) { try { const d = new Directory(Paths.cache, n); if (d.exists) d.delete(); } catch {} }
+  for (const n of ['http-cache', 'image_manager_disk_cache', 'open', 'ImagePicker', 'ImageManipulator', 'DocumentPicker', 'Audio', 'Camera']) { try { const d = new Directory(Paths.cache, n); if (d.exists) d.delete(); } catch {} }
 }
 
 let booting: Promise<void> | null = null;
