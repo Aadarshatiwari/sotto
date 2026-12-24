@@ -22,13 +22,16 @@ const MIGRATIONS = [
    CREATE TABLE file_trash (file TEXT PRIMARY KEY);
    CREATE TABLE settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);`,
   `ALTER TABLE attachments ADD COLUMN wave TEXT;`,
+  `ALTER TABLE chats ADD COLUMN nick TEXT;`,
 ];
 export async function migrate(db: Db, exec: (sql: string) => Promise<void>): Promise<void> {
   const v = (await db.get<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
   for (let i = v; i < MIGRATIONS.length; i++) await db.tx(async () => { await exec(MIGRATIONS[i]!); await exec(`PRAGMA user_version = ${i + 1}`); });
 }
 
-export type Chat = { peer: string; username: string; state: 'accepted' | 'incoming' | 'outgoing' | 'blocked' | 'removed'; ttl: number; paused: number; reset_at: number };
+/** nick is a name this phone's owner chose. It is never sent anywhere. */
+export type Chat = { peer: string; username: string; nick: string | null; state: 'accepted' | 'incoming' | 'outgoing' | 'blocked' | 'removed'; ttl: number; paused: number; reset_at: number };
+export const nameOf = (c: { nick?: string | null; username: string }) => c.nick || c.username;
 export type MsgState = 'queued' | 'sent' | 'delivered' | 'read' | 'failed' | 'expired' | 'received';
 export type Msg = { id: string; peer: string; mine: number; kind: 'msg' | 'deleted' | 'unreadable' | 'key_changed' | 'timer'; text: string; at: number; state: MsgState; reply_to: string | null; ttl: number; expires_at: number | null; read: number };
 export type AttState = 'queued' | 'uploading' | 'done' | 'remote' | 'failed' | 'tampered' | 'gone' | 'cleared';

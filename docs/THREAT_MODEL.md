@@ -69,7 +69,10 @@ these deletions, so their retention must be short (proposed: 7 days) and disclos
 9. **Denial of service**, censorship or blocking of the service.
 10. **Supply-chain compromise** of dependencies, build tools or the app store. Pinning and scanning reduce this.
 11. **Forensic recovery.** Flash storage may retain deleted data. It is encrypted, but erasure is not certain.
-12. **Metadata inside documents.** Photos are cleaned; documents are sent unchanged, with a warning.
+12. **Metadata inside documents.** Photos are cleaned, and GIFs lose comments and app data; documents are sent unchanged, with a warning.
+
+Forwarded files are encrypted again with a new key. Nicknames and chat backgrounds never leave the phone. The built-in
+GIFs ship with the app: there is no online GIF search, because it would show another company what people look for.
 
 **Exposure we accept by design**
 - Decrypted messages, file keys and the message database key pass through JavaScript memory, which cannot be

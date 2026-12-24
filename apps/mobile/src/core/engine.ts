@@ -46,6 +46,7 @@ export class Engine {
     await db.tx(async () => { await this.setReaction(target, 1, emoji); await this.enqueue(peer, uuid(), { t: 'reaction', target, emoji }, now()); });
     this.d.changed(peer);
   }
+  async setNick(peer: string, name: string): Promise<void> { await this.d.db.run('UPDATE chats SET nick = ? WHERE peer = ?', name.trim().slice(0, 40) || null, peer); this.d.changed(peer); }
   async setTimer(peer: string, ttl: number): Promise<void> {
     const { db, uuid, now } = this.d;
     await db.tx(async () => { await db.run('UPDATE chats SET ttl = ? WHERE peer = ?', ttl, peer); await this.info(peer, 'timer', String(ttl), 1); await this.enqueue(peer, uuid(), { t: 'timer', ttl }, now()); });

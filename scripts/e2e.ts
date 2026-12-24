@@ -28,7 +28,7 @@ await a.tap(`Details for ${bn}`); await b.tap(`Details for ${an}`); await a.tap(
 const num = async (d: Device) => (await d.see(/^Safety number \d{5}/)).desc; const [na, nb] = [await num(a), await num(b)];
 if (na !== nb) throw new Error('safety numbers differ'); a.shot('safety'); ok('safety numbers match on both phones');
 for (const d of [a, b]) { d.back(); await sleep(400); d.back(); await sleep(400); }
-await a.hold(new RegExp(`You: ${secret}`)); await a.tap(/^Delete for everyone/); await b.gone(new RegExp(secret)); ok('delete for everyone');
+await a.hold(new RegExp(`You: ${secret}`)); await a.tap(/^Delete for both/); await b.gone(new RegExp(secret)); ok('delete for everyone');
 
 const hidden = 'HIDDEN' + randomBytes(6).toString('hex'); b.kill(); await send(a, hidden); await a.see(new RegExp(`You: ${hidden}.*Sent$`)); await sleep(500);
 const dump = compose('exec', '-T', 'postgres', 'pg_dump', '-U', 'sotto', 'sotto'); const logs = compose('logs', '--no-color', 'server');

@@ -9,7 +9,7 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 | What | How | Result |
 |---|---|---|
 | Server: accounts, isolation between users, keys, delivery, media deletion, blocking, rate limits, leak scan | `npm test -w @sotto/server` (real PostgreSQL, SeaweedFS, libsignal clients) | 32/32 |
-| App logic: queue, crashes, retries, hostile content, timers, transfers | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto and a stand-in server** | 27/27 |
+| App logic: queue, crashes, retries, hostile content, timers, transfers | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto and a stand-in server** | 30/30 |
 | Encryption on Android: tampering, replay, order, key change, file encryption, video conversion | `:secure-core:connectedDebugAndroidTest` (real libsignal, SQLCipher, libsodium) | 19/19 |
 | Text: sign-up, requests, offline both ways, read state, safety numbers, delete for everyone, scans of server, phone files and logs | `scripts/e2e.ts` | 14/14 |
 | Photo, video, voice note; GPS and description removed from a photo; server copy deleted; photo opens offline after a restart | `scripts/e2e-media.ts` | 6/6 |
@@ -18,7 +18,8 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 | Files at rest, storage screen, reaction, reply, timer setting, new phone, key-change warning, account deletion | `scripts/e2e-account.ts` | 10/10 |
 | New design: chat search, swipe to reply, links ask before opening, jump to latest, moving video plays, swipe down closes a photo, voice note plays | `scripts/look3.ts`, then `scripts/look4.ts`; other screens checked by eye from `look.ts` and `look2.ts` | passed |
 | Updating from the previous version (old database): chat and voice note survive, and a new message arrives | by script on two emulators, once | passed |
-| Release build: 63 MB APK (arm64), 16 KB aligned, refuses non-https server when `SOTTO_RELEASE=1`, colour contrast at least 4.5:1 | build tools and scripts | passed |
+| Version 0.2: double tap to love, hold menu (reply, forward, save, copy, delete), built-in and gallery GIFs, nicknames, backgrounds. Hidden text is removed from GIFs; a photo background is encrypted on disk | `scripts/look5.ts`, then `look6.ts` | 11/11 |
+| Release build: 65 MB APK (arm64), 16 KB aligned, refuses non-https server when `SOTTO_RELEASE=1`, colour contrast at least 4.5:1 | build tools and scripts | passed |
 | One real Android phone (model not recorded) with an emulator, over Wi-Fi: sign-up, contact request, text both ways, photo from the in-app camera, 6-second voice note played in full, server copies deleted | by hand, `scripts/phone.sh` | passed |
 | Same phone: message written offline sends itself later, app lock, scanning the safety-number QR code | by hand, **reported by the owner**, not observed by a test | worked |
 | No secrets in Git history | gitleaks | none found |
@@ -34,9 +35,11 @@ The 30-day expiry was tested by changing timestamps, not by waiting.
 - Approving a changed key could approve a newer key than the one shown.
 - With the keyboard open, the chat could hide the message you had just sent.
 - The app lock switch could not be reached with a screen reader.
+- Found by the owner on a real phone: voice notes stayed silent on vibrate after recording one, a pale bar behind the navigation buttons, and a gap above the keyboard.
 - After the redesign: the keyboard covered the sign-in button, the recording meter froze, some avatars had no colour, and holding a link opened it instead of the menu.
 
 ## Implemented but not verified
+- The full `npm run e2e` has not been run since version 0.2 and the vibrate, navigation bar and keyboard fixes. The last full pass (37/37) was before them. Run it before any release.
 - Push notifications: only the payload is tested. Needs a Firebase project. **Without it, messages arrive only while the app is running.**
 - More than one real phone model, Android versions other than 17, and processors other than arm64.
 - Block and report buttons in the app (the server side is tested).
