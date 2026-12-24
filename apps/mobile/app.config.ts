@@ -8,11 +8,11 @@ const FONT: [string, number][] = [['400Regular', 400], ['500Medium', 500], ['600
 const font = (n: string) => `../../node_modules/@expo-google-fonts/figtree/${n}/Figtree_${n}.ttf`;
 
 const config: ExpoConfig = {
-  name: 'Sotto', slug: 'sotto', scheme: 'sotto', version: '0.3.0',
+  name: 'Sotto', slug: 'sotto', scheme: 'sotto', version: '0.3.1',
   orientation: 'portrait', userInterfaceStyle: 'automatic', icon: './assets/icon.png', backgroundColor: '#0C0A14',
   ios: { bundleIdentifier: 'app.sotto.messenger', supportsTablet: false },
   android: {
-    package: 'app.sotto.messenger', versionCode: 3, allowBackup: false,
+    package: 'app.sotto.messenger', versionCode: 4, allowBackup: false,
     adaptiveIcon: { foregroundImage: './assets/icon-foreground.png', monochromeImage: './assets/icon-mono.png', backgroundImage: './assets/icon-background.png', backgroundColor: '#FF7068' },
     ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
     blockedPermissions: ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_AUDIO', 'android.permission.READ_MEDIA_VISUAL_USER_SELECTED', 'android.permission.ACCESS_MEDIA_LOCATION', 'android.permission.READ_EXTERNAL_STORAGE',

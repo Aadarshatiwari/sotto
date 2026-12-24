@@ -71,7 +71,8 @@ these deletions, so their retention must be short (proposed: 7 days) and disclos
 11. **Forensic recovery.** Flash storage may retain deleted data. It is encrypted, but erasure is not certain.
 12. **Metadata inside documents.** Photos are cleaned, and GIFs lose comments and app data; documents are sent unchanged, with a warning.
 
-Forwarded files are encrypted again with a new key. Nicknames and chat backgrounds never leave the phone. The built-in
+Forwarded files are encrypted again with a new key. Nicknames and chat backgrounds never leave the phone. Up to 24 MB of recently seen photos and the last chats opened stay
+decrypted in memory, never on disk. Photos are dropped when the app goes to the background, chats when anything in them changes. The built-in
 GIFs ship with the app: there is no online GIF search, because it would show another company what people look for.
 
 **Exposure we accept by design**

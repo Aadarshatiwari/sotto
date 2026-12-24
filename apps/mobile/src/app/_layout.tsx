@@ -13,11 +13,13 @@ import { boot, useApp } from '../lib/app.ts';
 import { clearNotifications, enablePush } from '../lib/push.ts';
 import { tidyBackgrounds } from '../ui/Backdrop.tsx';
 import { DialogHost } from '../ui/Dialog.tsx';
-import { Button, Empty, Loading, Screen, useTheme } from '../ui/kit.tsx';
+import { Button, Empty, Loading, Screen } from '../ui/kit.tsx';
 import { useLock, usePrefsLoaded } from '../ui/state.ts';
+import { ThemeProvider, useChosenTheme } from '../ui/theme.ts';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 export default function Layout() {
-  const { phase, me } = useApp(); const t = useTheme(); const prefs = usePrefsLoaded(); const lock = useLock();
+  const { phase, me } = useApp(); const t = useChosenTheme(); const prefs = usePrefsLoaded(); const lock = useLock();
   const [open, setOpen] = useState(false); const left = useRef(0);
   useEffect(() => { void boot(); }, []);
   useEffect(() => { void SystemUI.setBackgroundColorAsync(t.bg); }, [t]);
@@ -28,16 +30,16 @@ export default function Layout() {
     if (x === 'active') { void clearNotifications(); if (lock && left.current && Date.now() - left.current > 30_000) setOpen(false); }
   }); return () => s.remove(); }, [lock]);
   const ready = phase === 'signedOut' || (phase === 'ready' && prefs);
-  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: t.bg }}><SafeAreaProvider><StatusBar style={t.dark ? 'light' : 'dark'} /><NavigationBar style={t.dark ? 'light' : 'dark'} />
+  return <GestureHandlerRootView style={{ flex: 1, backgroundColor: t.bg }}><SafeAreaProvider><KeyboardProvider><ThemeProvider value={t}><StatusBar style={t.dark ? 'light' : 'dark'} /><NavigationBar style={t.dark ? 'light' : 'dark'} />
     {phase === 'broken' ? <Screen><Empty icon="alert-circle-outline" title="Sotto can’t open its secure storage" note="Your messages were not opened without encryption. Restart your phone and try again. If this keeps happening, clear the app’s data in system settings. That erases your history." /></Screen>
       : !ready ? <Screen><Loading label="Opening Sotto" /></Screen>
       : phase === 'ready' && lock && !open ? <Locked onOpen={() => setOpen(true)} />
-      : <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, animation: 'slide_from_right' }}>
+      : <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, animation: 'ios_from_right' }}>
           <Stack.Protected guard={phase === 'ready'}>{/* Every private screen must be listed: a route that is not listed here is reachable while signed out. */}
             <Stack.Screen name="index" />{['add', 'signin', 'settings', 'storage', 'background', 'chat/[peer]', 'contact/[peer]', 'verify/[peer]'].map((n) => <Stack.Screen key={n} name={n} />)}<Stack.Screen name="photo/[id]" options={{ animation: 'fade' }} /></Stack.Protected>
           <Stack.Protected guard={phase === 'signedOut'}><Stack.Screen name="welcome" /></Stack.Protected>
         </Stack>}
-  {!(phase === 'ready' && lock && !open) && <DialogHost />}</SafeAreaProvider></GestureHandlerRootView>;
+  {!(phase === 'ready' && lock && !open) && <DialogHost />}</ThemeProvider></KeyboardProvider></SafeAreaProvider></GestureHandlerRootView>;
 }
 function Locked({ onOpen }: { onOpen: () => void }) {
   const ask = useCallback(async () => { if ((await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Sotto' })).success) onOpen(); }, [onOpen]);

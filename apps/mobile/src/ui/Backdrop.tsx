@@ -15,7 +15,7 @@ export const PRESETS: { id: string; name: string; dark: [string, string]; light:
 ];
 const parse = (v: string | null): Bg | null => { try { return v ? (JSON.parse(v) as Bg) : null; } catch { return null; } };
 /** A chat's own background, or the one for all chats. */
-export const useBackground = (peer?: string) => useQuery(async () => (peer ? parse(await getSetting('bg:' + peer)) : null) ?? parse(await getSetting('bg')) ?? { p: 'quiet' }, [peer]);
+export const useBackground = (peer?: string) => useQuery(async () => (peer ? parse(await getSetting('bg:' + peer)) : null) ?? parse(await getSetting('bg')) ?? { p: 'quiet' }, [peer], undefined, 'bg:' + (peer ?? ''));
 export async function setBackground(bg: Bg, peer?: string): Promise<void> {
   // Choosing one for all chats replaces the ones set for single chats.
   if (!peer) await db.run("DELETE FROM settings WHERE k LIKE 'bg:%'");
@@ -35,7 +35,7 @@ export function Backdrop({ bg }: { bg: Bg | undefined }) {
   useEffect(() => { let live = true; setSrc(null); if (file) photoData({ ...file, mime: 'image/jpeg' }).then((d) => { if (live) setSrc(d); }, () => {}); return () => { live = false; }; }, [file?.file, file?.key]);
   const p = PRESETS.find((x) => bg && 'p' in bg && x.id === bg.p) ?? PRESETS[0]!; const [a, b] = t.dark ? p.dark : p.light;
   const fill = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const;
-  return <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={[fill, { backgroundColor: b, overflow: 'hidden' }]}>
+  return <View pointerEvents="none" renderToHardwareTextureAndroid importantForAccessibility="no-hide-descendants" style={[fill, { backgroundColor: b, overflow: 'hidden' }]}>
     {file ? src && <><Image source={{ uri: src }} cachePolicy="memory" contentFit="cover" style={fill} />{t.dark && <View style={[fill, { backgroundColor: '#00000059' }]} />}</>
       : <View style={[fill, { experimental_backgroundImage: `linear-gradient(170deg, ${a}, ${b})` }]}><Pattern /></View>}</View>;
 }

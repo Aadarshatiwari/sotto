@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Children, type ComponentProps, Fragment, type ReactNode, isValidElement, useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text as RNText, TextInput, type TextInputProps, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text as RNText, TextInput, type TextInputProps, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Logo } from './Logo.tsx';
 import { useApp } from './state.ts';
@@ -17,7 +18,7 @@ export function Screen({ title, right, back = true, children, scroll, header, pl
   return <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top', 'bottom', 'left', 'right']}>{!plain && <Glow />}
     {(title !== undefined || header) && <View style={s.header}>{back && <IconButton name="arrow-back" label="Back" onPress={goBack} />}
       {header ?? <T size={back ? 20 : 30} weight="700" accessibilityRole="header" numberOfLines={1} style={{ flex: 1, marginLeft: back ? 6 : 12 }}>{title}</T>}{right}</View>}
-    {scroll ? <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 8, gap: 18, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">{children}</ScrollView></KeyboardAvoidingView> : children}
+    {scroll ? <KeyboardAvoidingView automaticOffset behavior="padding" style={{ flex: 1 }}><ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 8, gap: 18, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">{children}</ScrollView></KeyboardAvoidingView> : children}
   </SafeAreaView>;
 }
 export function IconButton({ name, label, onPress, color, filled, disabled, size = 23 }: { name: Icon; label: string; onPress: () => void; color?: string; filled?: boolean; disabled?: boolean; size?: number }) {
@@ -56,7 +57,7 @@ export function Row({ icon, title, note, onPress, danger, right, on, value }: { 
 /** Soft light in the app's colours behind the top of a screen. */
 export function Glow() {
   const t = useTheme(); const a = (x: number) => Math.round(x * t.glow * 255).toString(16).padStart(2, '0');
-  return <View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: 380 }, fill(`radial-gradient(circle at 12% 0%, #FF7A70${a(1)} 0%, #FF7A7000 58%), radial-gradient(circle at 92% 6%, #9B6BFF${a(0.95)} 0%, #9B6BFF00 56%), radial-gradient(circle at 55% 0%, #FFC861${a(0.45)} 0%, #FFC86100 50%)`)]} />;
+  return <View pointerEvents="none" renderToHardwareTextureAndroid style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: 380 }, fill(`radial-gradient(circle at 12% 0%, #FF7A70${a(1)} 0%, #FF7A7000 58%), radial-gradient(circle at 92% 6%, #9B6BFF${a(0.95)} 0%, #9B6BFF00 56%), radial-gradient(circle at 55% 0%, #FFC861${a(0.45)} 0%, #FFC86100 50%)`)]} />;
 }
 /** Colours and an initial derived from the name, so chats are easy to tell apart. The name is always written beside it. */
 const HUES = [['#F0503C', '#C2247A'], ['#C2247A', '#7434D6'], ['#7A4BE8', '#3A56D8'], ['#2F7BE8', '#0E8C9C'], ['#0B8F86', '#137A4A'], ['#D9551E', '#B3261E'], ['#B0349E', '#5A3FD0'], ['#3E8E2E', '#0C7F78'], ['#E0457B', '#B8472A'], ['#4668E0', '#8A35C4']] as const;

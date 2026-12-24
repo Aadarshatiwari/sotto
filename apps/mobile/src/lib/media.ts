@@ -9,6 +9,7 @@ import core from '../../modules/secure-core';
 import type { Att } from '../core/db.ts';
 import { cleanGif } from '../core/gif.ts';
 import { mediaFile, openDir } from './app.ts';
+import { keepPhoto, peekPhoto } from './photos.ts';
 
 export const MAX_FILE = 100 * 1024 * 1024;
 export class MediaError extends Error {}
@@ -82,7 +83,7 @@ export async function openCopy(a: Att): Promise<{ uri: string; close(): void }> 
   const fromName = /\.([A-Za-z0-9]{1,8})$/.exec(a.name ?? '')?.[1]; const f = tmp(EXT[a.mime] ?? fromName ?? 'bin');
   await core.decryptFile(mediaFile(a.file!).uri, a.key, f.uri); return { uri: f.uri, close: () => drop(f.uri) };
 }
-export const photoData = async (a: Pick<Att, 'file' | 'key' | 'mime'>) => `data:image/${a.mime === 'image/gif' ? 'gif' : 'jpeg'};base64,${await core.decryptToBase64(mediaFile(a.file!).uri, a.key)}`;
+export const photoData = async (a: Pick<Att, 'file' | 'key' | 'mime'>) => peekPhoto(a.file) ?? keepPhoto(a.file!, `data:image/${a.mime === 'image/gif' ? 'gif' : 'jpeg'};base64,${await core.decryptToBase64(mediaFile(a.file!).uri, a.key)}`);
 /** Puts a readable copy in the phone's gallery. Only ever called because the person asked. */
 export async function saveToGallery(a: Att): Promise<void> {
   if (!(await MediaLibrary.requestPermissionsAsync(true)).granted) throw new MediaError('Allow access to your gallery in system settings to save files.');

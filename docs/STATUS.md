@@ -9,7 +9,7 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 | What | How | Result |
 |---|---|---|
 | Server: accounts, isolation between users, keys, delivery, media deletion, blocking, rate limits, leak scan | `npm test -w @sotto/server` (real PostgreSQL, SeaweedFS, libsignal clients) | 32/32 |
-| App logic: queue, crashes, retries, hostile content, timers, transfers | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto and a stand-in server** | 30/30 |
+| App logic: queue, crashes, retries, hostile content, timers, transfers | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto and a stand-in server** | 33/33 |
 | Encryption on Android: tampering, replay, order, key change, file encryption, video conversion | `:secure-core:connectedDebugAndroidTest` (real libsignal, SQLCipher, libsodium) | 19/19 |
 | Text: sign-up, requests, offline both ways, read state, safety numbers, delete for everyone, scans of server, phone files and logs | `scripts/e2e.ts` | 14/14 |
 | Photo, video, voice note; GPS and description removed from a photo; server copy deleted; photo opens offline after a restart; voice note plays on vibrate | `scripts/e2e-media.ts` | 7/7 |
@@ -37,10 +37,11 @@ The 30-day expiry was tested by changing timestamps, not by waiting.
 - With the keyboard open, the chat could hide the message you had just sent.
 - The app lock switch could not be reached with a screen reader.
 - Found by the owner on a real phone: voice notes stayed silent on vibrate after recording one, a pale bar behind the navigation buttons, and a gap above the keyboard.
+- Found by the owner on a real phone: the app did not feel smooth. The test phones had animations switched off, which hid it. A chat opened empty and then jumped, messages jumped after the keyboard, each letter and each send redrew the whole chat, and every voice note in view loaded a player. A reused row could also play another message's voice note.
 - After the redesign: the keyboard covered the sign-in button, the recording meter froze, some avatars had no colour, and holding a link opened it instead of the menu.
 
 ## Implemented but not verified
-- Version 0.3 on a real phone. On emulators its full test passed (38/38). After that, only the place of the time label on GIFs changed.
+- Version 0.3.1 on a real phone, above all how smooth it feels. On emulators the full test (38/38), the features (11/11) and the gestures passed on the same file, and films showed no jumps when opening a chat, opening the keyboard or sending.
 - Push notifications: only the payload is tested. Needs a Firebase project. **Without it, messages arrive only while the app is running.**
 - More than one real phone model, Android versions other than 17, and processors other than arm64.
 - Block and report buttons in the app (the server side is tested).

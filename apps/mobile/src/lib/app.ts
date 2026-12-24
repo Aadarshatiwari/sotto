@@ -8,6 +8,8 @@ import core from '../../modules/secure-core';
 import { HttpApi, type Registered } from '../core/api.ts';
 import { type Arg, type Db, migrate } from '../core/db.ts';
 import { Engine } from '../core/engine.ts';
+import { share } from '../core/share.ts';
+import { dropPhoto, dropPhotos } from './photos.ts';
 
 export const apiUrl = Constants.expoConfig?.extra?.apiUrl as string;
 export type Me = Registered;
@@ -20,7 +22,12 @@ const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f
 export const useApp = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);
 
 const dataSubs = new Set<(peer?: string) => void>();
-const changed = (peer?: string) => dataSubs.forEach((f) => f(peer));
+/** Recent results, so a screen that opens again has something to show at once. Any change removes what it touches: deleted messages must not flash up. */
+const recent = new Map<string, { v: unknown; peer?: string }>(); let version = 0;
+const remember = (key: string, v: unknown, peer?: string) => { recent.delete(key); recent.set(key, { v, peer }); for (const k of recent.keys()) { if (recent.size <= 40) break; recent.delete(k); } };
+const changed = (peer?: string) => { version++; for (const [k, x] of recent) if (!peer || !x.peer || x.peer === peer) recent.delete(k); dataSubs.forEach((f) => f(peer)); };
+/** Runs a query ahead of time for the screen that is about to open. */
+export function warm<T>(key: string, q: () => Promise<T>, peer?: string): void { if (recent.has(key)) return; const at = version; void q().then((v) => { if (at === version) remember(key, v, peer); }, () => {}); }
 
 export const api = new HttpApi(apiUrl, () => state.me?.session ?? null, () => { void signedOut(); });
 let sql: SQLite.SQLiteDatabase | null = null;
@@ -51,7 +58,7 @@ async function openDb(): Promise<void> {
   if (!mediaDir.exists) mediaDir.create({ intermediates: true });
   sql = s; db = next;
   engine = new Engine({ db, api, crypto: core, uuid: Crypto.randomUUID, now: Date.now, changed, files: {
-    uri: (n) => mediaFile(n).uri, remove: async (n) => { const f = mediaFile(n); if (f.exists) f.delete(); },
+    uri: (n) => mediaFile(n).uri, remove: async (n) => { dropPhoto(n); const f = mediaFile(n); if (f.exists) f.delete(); },
     freeBytes: () => Paths.availableDiskSpace, size: (n) => { const f = mediaFile(n); return f.exists ? (f.size ?? -1) : -1; } } });
 }
 /** Removes decrypted leftovers, for example after a crash while a video was open. The library caches should stay empty; clearing them is a second line. */
@@ -81,7 +88,7 @@ export async function finishSignUp(setupToken: string, username?: string): Promi
 /** The server no longer accepts this phone. History stays readable. */
 async function signedOut() { stop(); set({ signedOutRemotely: true, net: 'offline' }); }
 export async function eraseEverything(): Promise<void> {
-  stop();
+  stop(); recent.clear(); dropPhotos(); version++;
   if (sql) { await sql.closeAsync(); sql = null; await SQLite.deleteDatabaseAsync('messages.db').catch(() => {}); }
   clearTemporary(); if (mediaDir.exists) mediaDir.delete();
   await core.wipe(); booting = null; set({ phase: 'signedOut', me: null, signedOutRemotely: false });
@@ -92,7 +99,7 @@ let ws: WebSocket | null = null, retry: ReturnType<typeof setTimeout> | null = n
 let appSub: { remove(): void } | null = null;
 function start() {
   if (active) return; active = true; connect(); void sweep(); void engine.replenishKeys().catch(() => {});
-  appSub = AppState.addEventListener('change', (s) => { if (s === 'active') { wait = 1000; if (!ws) connect(); else void syncNow(); void sweep(); } });
+  appSub = AppState.addEventListener('change', (s) => { if (s === 'background') dropPhotos(); if (s === 'active') { wait = 1000; if (!ws) connect(); else void syncNow(); void sweep(); } });
 }
 function stop() { active = false; epoch++; if (retry) clearTimeout(retry); if (sweepTimer) clearTimeout(sweepTimer); ws?.close(); ws = null; appSub?.remove(); appSub = null; }
 function connect() {
@@ -113,12 +120,12 @@ async function sweep() { if (!active) return; if (sweepTimer) clearTimeout(sweep
 /** Runs an engine action, then sends in the background. */
 export async function act<T>(f: () => Promise<T>): Promise<T> { const r = await f(); void syncNow(); return r; }
 
-/** Re-runs a query whenever the database changes. undefined means still loading. */
-export function useQuery<T>(q: () => Promise<T>, deps: unknown[], peer?: string): T | undefined {
-  const [v, setV] = useState<T>();
+/** Re-runs a query whenever the database changes. undefined means still loading. Parts that did not change keep their identity. With `key`, the last result is shown first. */
+export function useQuery<T>(q: () => Promise<T>, deps: unknown[], peer?: string, key?: string): T | undefined {
+  const [v, setV] = useState<T | undefined>(() => (key ? (recent.get(key)?.v as T | undefined) : undefined));
   useEffect(() => {
     let live = true, busy = false, dirty = false;
-    const run = async () => { if (busy) { dirty = true; return; } busy = true; try { do { dirty = false; const r = await q(); if (live) setV(() => r); } while (dirty && live); } catch {} finally { busy = false; } };
+    const run = async () => { if (busy) { dirty = true; return; } busy = true; try { do { dirty = false; const at = version; const r = await q(); if (live) { if (key && at === version) remember(key, r, peer); setV((old) => share(old, r)); } } while (dirty && live); } catch {} finally { busy = false; } };
     const f = (p?: string) => { if (!peer || !p || p === peer) void run(); };
     dataSubs.add(f); void run(); return () => { live = false; dataSubs.delete(f); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

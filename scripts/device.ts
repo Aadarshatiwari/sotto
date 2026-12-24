@@ -10,13 +10,14 @@ const un = (s: string) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(
 
 export class Device {
   serial: string; name: string;
-  constructor(serial: string, name: string) { this.serial = serial; this.name = name; }
+  constructor(serial: string, name: string, motion = false) { this.serial = serial; this.name = name; this.motion(motion); }
   adb(...a: string[]): string { return execFileSync(ADB, ['-s', this.serial, ...a], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }); }
   raw(...a: string[]): Buffer { return execFileSync(ADB, ['-s', this.serial, ...a], { maxBuffer: 1 << 29, stdio: ['ignore', 'pipe', 'pipe'] }); }
   sh(cmd: string): string { return this.adb('shell', cmd); }
   nodes(): Node[] {
     let xml = '';
-    try { xml = this.sh('uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml'); } catch { return []; }
+    // The old reading goes first: a dump fails while the screen keeps moving, and an old one could pass for the current screen.
+    try { xml = this.sh('rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml'); } catch { return []; }
     return [...xml.matchAll(/<node [^>]*>/g)].map(([n]) => {
       const g = (k: string) => un(new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? ''); const b = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(g('bounds'))!;
       return { text: g('text'), desc: g('content-desc'), id: g('resource-id'), cls: g('class'), enabled: g('enabled') === 'true', x: (Number(b[1]) + Number(b[3])) / 2, y: (Number(b[2]) + Number(b[4])) / 2 };
@@ -40,6 +41,8 @@ export class Device {
   kill() { this.sh(`am force-stop ${APP}`); }
   /** Clearing data while the app is on screen makes Android close the next launch, so leave it first. */
   async reset() { this.kill(); this.sh('input keyevent 3'); await sleep(800); this.sh(`pm clear ${APP}`); this.sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); await sleep(1200); this.launch(); }
+  /** Off for tests that read the screen, which must stand still. On to film how the app really moves. */
+  motion(on: boolean) { for (const k of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) this.sh(`settings put global ${k} ${on ? 1 : 0}`); }
   net(on: boolean) { this.sh(`cmd connectivity airplane-mode ${on ? 'disable' : 'enable'}`); }
   shot(name: string): string { const p = `artifacts/${this.name}-${name}.png`; execFileSync('mkdir', ['-p', 'artifacts']); execFileSync('/bin/sh', ['-c', `"${ADB}" -s ${this.serial} exec-out screencap -p > "${p}"`]); return p; }
 }

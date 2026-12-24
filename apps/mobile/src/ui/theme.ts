@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useColorScheme } from 'react-native';
 import { useThemeChoice } from './state.ts';
 
@@ -14,6 +15,10 @@ const light: typeof dark = {
 };
 export type Theme = typeof dark;
 /** Dark unless the user picks light or "match phone". */
-export function useTheme(): Theme { const c = useThemeChoice(); const sys = useColorScheme(); return (c === 'system' ? sys !== 'light' : c === 'dark') ? dark : light; }
+export function useChosenTheme(): Theme { const c = useThemeChoice(); const sys = useColorScheme(); return (c === 'system' ? sys !== 'light' : c === 'dark') ? dark : light; }
+/** Worked out once at the top of the app. Hundreds of texts and buttons read it, so it must cost nothing. */
+const Current = createContext<Theme>(dark);
+export const ThemeProvider = Current.Provider;
+export const useTheme = () => useContext(Current);
 /** A gradient background. React Native draws it natively, so it costs no extra view. */
 export const fill = (css: string) => ({ experimental_backgroundImage: css });
