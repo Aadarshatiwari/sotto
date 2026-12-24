@@ -1,4 +1,4 @@
-import type { Contact, Envelope, KeyUpload, PreKeyBundle, Register, SendMessage } from '@sotto/protocol';
+import type { Contact, Envelope, IceServers, KeyUpload, PreKeyBundle, Register, SendMessage } from '@sotto/protocol';
 
 export class HttpError extends Error {
   status: number; code: string;
@@ -14,7 +14,8 @@ export interface Api {
   keyCount(): Promise<{ ec: number; kyber: number }>;
   putKeys(k: KeyUpload): Promise<void>;
   send(m: SendMessage): Promise<void>;
-  messages(): Promise<{ messages: Envelope[]; more: boolean }>;
+  /** now is the server's clock: this phone's own may be wrong. */
+  messages(): Promise<{ messages: Envelope[]; more: boolean; now?: number }>;
   ack(ids: string[]): Promise<void>;
   createMedia(size: number, to: string): Promise<{ id: string; partBytes: number; parts: number }>;
   partUrl(id: string, n: number): Promise<string>;
@@ -51,13 +52,14 @@ export class HttpApi implements Api {
   block(id: string) { return this.call<null>('PUT', `/v1/blocks/${id}`); }
   unblock(id: string) { return this.call<null>('DELETE', `/v1/blocks/${id}`); }
   report(accountId: string, reason: string) { return this.call<null>('POST', '/v1/reports', { accountId, reason }); }
+  iceServers() { return this.call<IceServers>('GET', '/v1/calls/ice'); }
   pushToken(token: string | null) { return this.call<null>('PUT', '/v1/push-token', { token }); }
   contacts() { return this.call<Contact[]>('GET', '/v1/contacts'); }
   bundle(p: string) { return this.call<PreKeyBundle>('GET', `/v1/keys/${p}`); }
   keyCount() { return this.call<{ ec: number; kyber: number }>('GET', '/v1/keys/count'); }
   async putKeys(k: KeyUpload) { await this.call('PUT', '/v1/keys', k); }
   async send(m: SendMessage) { await this.call('POST', '/v1/messages', m); }
-  messages() { return this.call<{ messages: Envelope[]; more: boolean }>('GET', '/v1/messages'); }
+  messages() { return this.call<{ messages: Envelope[]; more: boolean; now?: number }>('GET', '/v1/messages'); }
   async ack(ids: string[]) { await this.call('POST', '/v1/messages/ack', { ids }); }
   createMedia(size: number, to: string) { return this.call<{ id: string; partBytes: number; parts: number }>('POST', '/v1/media', { size, to: [to] }); }
   async partUrl(id: string, n: number) { return (await this.call<{ urls: { url: string }[] }>('POST', `/v1/media/${id}/parts`, { parts: [n] })).urls[0]!.url; }

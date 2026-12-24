@@ -9,15 +9,17 @@ import { warmChat } from '../lib/lines.ts';
 import { STATE } from '../ui/Bubble.tsx';
 import { ask } from '../ui/Dialog.tsx';
 import { Avatar, Button, Empty, type Icon, IconButton, Loading, NetBanner, Screen, T, day, fill, time, useTheme } from '../ui/kit.tsx';
+import { useOngoing } from '../lib/calls.ts';
+import { callText } from '../ui/Bubble.tsx';
 import { Logo } from '../ui/Logo.tsx';
 
-type Item = Chat & Partial<Pick<Msg, 'text' | 'at' | 'mine'>> & { mkind: Msg['kind'] | null; mstate: Msg['state'] | null; akind: string | null; unread: number };
+type Item = Chat & Partial<Pick<Msg, 'text' | 'at' | 'mine'>> & { mid: string | null; mkind: Msg['kind'] | null; mstate: Msg['state'] | null; akind: string | null; unread: number };
 const FILE: Record<string, [Icon, string]> = { photo: ['image', 'Photo'], gif: ['happy', 'GIF'], video: ['videocam', 'Video'], document: ['document', 'Document'], voice: ['mic', 'Voice note'] };
-export const preview = (m: { mkind: Msg['kind'] | null; text?: string | null; akind: string | null }) => m.mkind === 'deleted' ? 'Message deleted' : m.mkind === 'unreadable' ? 'Waiting for this message' : m.mkind === 'key_changed' ? 'Security key changed' : m.mkind === 'timer' ? 'Message timer changed' : m.text || FILE[m.akind ?? '']?.[1] || 'Say hello';
+export const preview = (m: { mkind: Msg['kind'] | null; text?: string | null; mine?: number; akind: string | null }) => m.mkind === 'deleted' ? 'Message deleted' : m.mkind === 'unreadable' ? 'Waiting for this message' : m.mkind === 'key_changed' ? 'Security key changed' : m.mkind === 'timer' ? 'Message timer changed' : m.mkind === 'call' ? callText(m.text ?? '', !!m.mine) : m.text || FILE[m.akind ?? '']?.[1] || 'Say hello';
 
 export default function Chats() {
   const t = useTheme(); const [find, setFind] = useState('');
-  const all = useQuery(() => db.all<Item>(`SELECT c.*, m.text, m.at, m.mine, m.kind mkind, m.state mstate, CASE WHEN a.mime = 'image/gif' THEN 'gif' ELSE a.kind END akind, (SELECT count(*) FROM messages u WHERE u.peer = c.peer AND u.read = 0 AND u.mine = 0) unread
+  const all = useQuery(() => db.all<Item>(`SELECT c.*, m.text, m.at, m.mine, m.id mid, m.kind mkind, m.state mstate, CASE WHEN a.mime = 'image/gif' THEN 'gif' ELSE a.kind END akind, (SELECT count(*) FROM messages u WHERE u.peer = c.peer AND u.read = 0 AND u.mine = 0) unread
     FROM chats c LEFT JOIN messages m ON m.id = (SELECT id FROM messages x WHERE x.peer = c.peer ORDER BY x.at DESC, x.rowid DESC LIMIT 1) LEFT JOIN attachments a ON a.msg_id = m.id WHERE c.state <> 'blocked' ORDER BY c.state = 'incoming' DESC, m.at DESC NULLS LAST, c.username`), []);
   const list = all?.filter((c) => c.username.includes(find.trim().toLowerCase()) || !!c.nick?.toLowerCase().includes(find.trim().toLowerCase()));
   const people = (all ?? []).filter((c) => c.state === 'accepted').slice(0, 15);
@@ -41,7 +43,8 @@ function Request({ c, go }: { c: Item; go: (f: () => Promise<unknown>) => void }
 }
 const ChatRow = memo(function ChatRow({ c }: { c: Item }) {
   const t = useTheme(); const live = c.state === 'accepted'; const own = live && !!c.mine && c.mkind === 'msg'; const st = own && c.mstate ? STATE[c.mstate] : null; const file = live && c.mkind === 'msg' && !c.text ? FILE[c.akind ?? ''] : undefined; const fresh = c.unread > 0;
-  const text = c.state === 'outgoing' ? 'Request sent' : c.state === 'removed' ? 'No longer a contact' : preview(c);
+  const now = useOngoing(c.mid);
+  const text = now ? 'Call now' : c.state === 'outgoing' ? 'Request sent' : c.state === 'removed' ? 'No longer a contact' : preview(c);
   return <Pressable accessibilityRole="button" onPressIn={() => warmChat(c.peer)} accessibilityLabel={`${nameOf(c)}. ${c.unread ? `${c.unread} unread. ` : ''}${text}`} onPress={() => router.push(`/chat/${c.peer}`)} android_ripple={{ color: t.line }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 11 }}>
     <Avatar name={c.username} size={56} /><View style={{ flex: 1, gap: 2 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><T size={17.5} weight="600" numberOfLines={1} style={{ flex: 1 }}>{nameOf(c)}</T>{!!c.at && <T size={13} weight={fresh ? '600' : '400'} color={fresh ? t.accent : t.dim}>{day(c.at) === 'Today' ? time(c.at) : day(c.at)}</T>}</View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>{st && <Ionicons name={st[0]} size={17} color={c.mstate === 'read' ? t.calm : c.mstate === 'failed' || c.mstate === 'expired' ? t.danger : t.dim} />}{file && <Ionicons name={file[0]} size={15} color={t.dim} />}<T size={15.5} dim={!fresh} weight={fresh ? '500' : '400'} numberOfLines={1} style={{ flex: 1 }}>{text.replace(/\s+/g, ' ')}</T>

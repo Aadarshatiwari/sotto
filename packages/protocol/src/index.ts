@@ -94,15 +94,24 @@ export const attachment = z.object({
   wave: z.string().regex(/^[0-9]{1,60}$/).optional(),
 });
 export type Attachment = z.infer<typeof attachment>;
+/** Describes how to reach a phone for a call, and the fingerprint of the key that will encrypt it. Sent only inside an encrypted message, so the server cannot replace that key. */
+const sdp = z.string().min(20).max(30_000).refine((s) => /^a=fingerprint:sha-256 [0-9A-F:]{95}\r?$/im.test(s) && !/^a=crypto:/im.test(s), 'fingerprint');
 export const content = z.discriminatedUnion('t', [
   z.object({ t: z.literal('msg'), text: z.string().max(8000), replyTo: ref.optional(), ttl: z.number().int().min(0).max(31_536_000).optional(), attachment: attachment.optional() }),
   z.object({ t: z.literal('receipt'), kind: z.enum(['delivered', 'read']), ids: z.array(ref).min(1).max(200) }),
   z.object({ t: z.literal('reaction'), target: ref, emoji: z.string().max(16) }),
   z.object({ t: z.literal('delete'), target: ref }),
   z.object({ t: z.literal('timer'), ttl: z.number().int().min(0).max(31_536_000) }),
+  z.object({ t: z.literal('call-offer'), call: ref, video: z.boolean(), sdp }),
+  z.object({ t: z.literal('call-answer'), call: ref, sdp }),
+  /** Finds a new path for a running call after a network change. The answer repeats the number of its offer. */
+  z.object({ t: z.literal('call-update'), call: ref, kind: z.enum(['offer', 'answer']), n: z.number().int().min(1).max(1000), sdp }),
+  z.object({ t: z.literal('call-end'), call: ref, why: z.enum(['hangup', 'declined', 'busy', 'unanswered', 'failed']) }),
   z.object({ t: z.literal('resend'), ids: z.array(ref).min(1).max(50) }),
 ]);
 export type Content = z.infer<typeof content>;
+export type CallContent = Extract<Content, { call: string }>;
+export type IceServers = { iceServers: { urls: string[]; username: string; credential: string }[] };
 /** id is the message id; the same value is the envelope's clientMsgId. */
 export const sealed = z.object({ v: z.literal(1), id: ref, at: z.number().int().positive(), c: content });
 export type Sealed = z.infer<typeof sealed>;

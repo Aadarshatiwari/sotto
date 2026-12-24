@@ -7,7 +7,7 @@ import { AppState } from 'react-native';
 import core from '../../modules/secure-core';
 import { HttpApi, type Registered } from '../core/api.ts';
 import { type Arg, type Db, migrate } from '../core/db.ts';
-import { Engine } from '../core/engine.ts';
+import { type CallSignal, Engine } from '../core/engine.ts';
 import { share } from '../core/share.ts';
 import { dropPhoto, dropPhotos } from './photos.ts';
 
@@ -34,6 +34,11 @@ let sql: SQLite.SQLiteDatabase | null = null;
 export let db: Db;
 export let engine: Engine;
 
+let callSignal: (s: CallSignal) => void = () => {}, erasing: () => void = () => {};
+/** The call code registers itself here, so that this file does not depend on it. */
+export const onCallSignal = (f: (s: CallSignal) => void) => { callSignal = f; };
+export const onErase = (f: () => void) => { erasing = f; };
+
 const mediaDir = new Directory(Paths.document, 'media');
 /** Decrypted copies for the video player and other apps live here only while they are open. */
 export const openDir = new Directory(Paths.cache, 'open');
@@ -57,7 +62,7 @@ async function openDb(): Promise<void> {
   await migrate(next, (q) => s.execAsync(q));
   if (!mediaDir.exists) mediaDir.create({ intermediates: true });
   sql = s; db = next;
-  engine = new Engine({ db, api, crypto: core, uuid: Crypto.randomUUID, now: Date.now, changed, files: {
+  engine = new Engine({ db, api, crypto: core, uuid: Crypto.randomUUID, now: Date.now, changed, onCall: (s) => callSignal(s), files: {
     uri: (n) => mediaFile(n).uri, remove: async (n) => { dropPhoto(n); const f = mediaFile(n); if (f.exists) f.delete(); },
     freeBytes: () => Paths.availableDiskSpace, size: (n) => { const f = mediaFile(n); return f.exists ? (f.size ?? -1) : -1; } } });
 }
@@ -88,7 +93,7 @@ export async function finishSignUp(setupToken: string, username?: string): Promi
 /** The server no longer accepts this phone. History stays readable. */
 async function signedOut() { stop(); set({ signedOutRemotely: true, net: 'offline' }); }
 export async function eraseEverything(): Promise<void> {
-  stop(); recent.clear(); dropPhotos(); version++;
+  erasing(); stop(); recent.clear(); dropPhotos(); version++;
   if (sql) { await sql.closeAsync(); sql = null; await SQLite.deleteDatabaseAsync('messages.db').catch(() => {}); }
   clearTemporary(); if (mediaDir.exists) mediaDir.delete();
   await core.wipe(); booting = null; set({ phase: 'signedOut', me: null, signedOutRemotely: false });

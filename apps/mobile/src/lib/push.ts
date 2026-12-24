@@ -2,11 +2,12 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { AppState, Platform } from 'react-native';
 import { api, boot, syncNow } from './app.ts';
+import { call } from './calls.ts';
 
 const TASK = 'wake';
 /** Even the phone's own notification says nothing about who or what. */
 const show = () => Notifications.scheduleNotificationAsync({ identifier: 'new', content: { title: 'Sotto', body: 'New message' }, trigger: Platform.OS === 'android' ? { channelId: 'messages' } : null });
-TaskManager.defineTask(TASK, async () => { await boot(); await syncNow(); if (AppState.currentState !== 'active') await show(); });
+TaskManager.defineTask(TASK, async () => { await boot(); await syncNow(); if (AppState.currentState !== 'active' && call.call?.phase !== 'ringing') await show(); });
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldPlaySound: false, shouldSetBadge: false, shouldShowBanner: false, shouldShowList: false }) });
 
 /** Returns false when this build or phone has no push service; messages then arrive while the app is open. */

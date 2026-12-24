@@ -1,15 +1,18 @@
-import { type Attachment, type Content, type Envelope, LIMITS, content as contentSchema, sealed } from '@sotto/protocol';
+import { type Attachment, type CallContent, type Content, type Envelope, LIMITS, content as contentSchema, sealed } from '@sotto/protocol';
 import type { SecureCore } from '../../modules/secure-core/src/index.ts';
 import { type Api, HttpError, OfflineError } from './api.ts';
-import type { Att, Chat, Db, Msg } from './db.ts';
+import type { Att, CallInfo, Chat, Db, Msg } from './db.ts';
 
 export type Crypto = Pick<SecureCore, 'startSession' | 'encrypt' | 'sent' | 'forgetDevice' | 'decrypt' | 'received' | 'peer' | 'acceptIdentity' | 'generateKeys' | 'keysAgeMs' | 'verifyFile' | 'uploadPart' | 'download'>;
 /** Files are named relative to the media folder, because absolute app paths can change between installs. */
 export interface Files { uri(name: string): string; remove(name: string): Promise<void>; freeBytes(): number; size(name: string): number }
-export type Deps = { db: Db; api: Api; crypto: Crypto; files: Files; uuid: () => string; now: () => number; changed: (peer?: string) => void };
+export type Deps = { db: Db; api: Api; crypto: Crypto; files: Files; uuid: () => string; now: () => number; changed: (peer?: string) => void; onCall?: (s: CallSignal) => void };
+/** fresh: the offer is recent enough to ring for. */
+export type CallSignal = { peer: string; c: CallContent; fresh: boolean };
 
 const code = (e: unknown) => (e as { code?: string } | null)?.code;
 const DAY = 86_400_000;
+const RING_AGE = 40_000;
 const HEADROOM = 50 * 1024 * 1024;
 
 export class Engine {
@@ -105,6 +108,30 @@ export class Engine {
   }
   usage() { return this.d.db.all<{ peer: string; username: string; bytes: number; files: number }>(`SELECT c.peer, c.username, coalesce(sum(a.cipher_size), 0) bytes, count(a.msg_id) files FROM chats c JOIN attachments a ON a.peer = c.peer AND a.file IS NOT NULL GROUP BY c.peer ORDER BY bytes DESC`); }
 
+  // ---- Calls. The call's id is also the id of its line in the chat and of the message that offers it. ----
+  async placeCall(peer: string, id: string, video: boolean, sdp: string): Promise<void> {
+    const { db, now } = this.d;
+    await db.tx(async () => { await this.addCall(peer, id, 1, { video, end: 'unanswered', sec: 0 }, now()); await this.enqueue(peer, id, { t: 'call-offer', call: id, video, sdp }, now()); });
+    this.d.changed(peer);
+  }
+  async answerCall(peer: string, id: string, sdp: string): Promise<void> { await this.enqueue(peer, this.d.uuid(), { t: 'call-answer', call: id, sdp }, this.d.now()); }
+  async updateCall(peer: string, id: string, kind: 'offer' | 'answer', n: number, sdp: string): Promise<void> { await this.enqueue(peer, this.d.uuid(), { t: 'call-update', call: id, kind, n, sdp }, this.d.now()); }
+  /** why is null when they ended it. Connection details are removed: they contain network addresses. */
+  async endCall(peer: string, id: string, why: Extract<CallContent, { t: 'call-end' }>['why'] | null, log: CallInfo): Promise<void> {
+    const { db, uuid, now } = this.d;
+    await db.tx(async () => {
+      await db.run("UPDATE messages SET text = ?, read = CASE WHEN ? = 'missed' THEN read ELSE 1 END WHERE id = ? AND peer = ? AND kind = 'call'", JSON.stringify(log), log.end, id, peer);
+      await this.dropCallJobs(id);
+      // Also when the offer seems unsent: the server may have it although its reply was lost, and then their phone is ringing.
+      if (why) await this.enqueue(peer, uuid(), { t: 'call-end', call: id, why }, now());
+    });
+    this.d.changed(peer);
+  }
+  async forgetCall(id: string): Promise<void> {
+    await this.d.db.tx(async () => { await this.dropCallJobs(id); await this.d.db.run("DELETE FROM messages WHERE id = ? AND kind = 'call'", id); }); this.d.changed();
+  }
+  async callSent(id: string): Promise<boolean> { return (await this.d.db.get<{ state: string }>('SELECT state FROM jobs WHERE id = ?', id))?.state === 'done'; }
+
   // ---- Sync. One run at a time; a request during a run causes another run. ----
   sync(): Promise<void> {
     if (this.running) { this.again = true; return this.running; }
@@ -127,19 +154,21 @@ export class Engine {
   private async receive(): Promise<void> {
     const { api, crypto } = this.d;
     for (;;) {
-      const { messages, more } = await api.messages();
+      const { messages, more, now: clock } = await api.messages();
       if (!messages.length) return;
-      const done: string[] = [];
+      const done: string[] = [], calls: CallSignal[] = [];
       // Someone may have accepted us and written after our last contact refresh. Look again before treating them as a stranger.
       for (const e of messages) if ((await this.d.db.get<Chat>('SELECT * FROM chats WHERE peer = ?', e.from))?.state !== 'accepted') { await this.contacts(); break; }
-      for (const e of messages) { await this.incoming(e); done.push(e.id); }
+      for (const e of messages) { const s = await this.incoming(e, clock ?? this.d.now()); if (s) calls.push(s); done.push(e.id); }
+      // A call that was already given up must not ring.
+      for (const s of calls) if (s.c.t !== 'call-offer' || !calls.some((x) => x.c.t === 'call-end' && x.c.call === s.c.call && x.peer === s.peer)) this.d.onCall?.(s);
       await api.ack(done);
       // Only now may the crash-safe copy go. If we stop before this, the envelope is simply processed again.
       for (const id of done) await crypto.received(id);
       if (!more) return;
     }
   }
-  private async incoming(e: Envelope): Promise<void> {
+  private async incoming(e: Envelope, clock: number): Promise<CallSignal | void> {
     const { db, crypto, now } = this.d;
     const chat = await db.get<Chat>('SELECT * FROM chats WHERE peer = ?', e.from);
     if (chat?.state !== 'accepted') return;
@@ -153,16 +182,19 @@ export class Engine {
     // the server's copy of it is only a hint for resend requests, so a mismatch must not lose the message.
     if (!parsed.success) return;
     const { id, c } = parsed.data; const at = Math.min(parsed.data.at, now());
-    await db.tx(() => this.apply(e.from, id, at, c));
+    const news = await db.tx(() => this.apply(e.from, id, at, c));
     await this.emptyTrash();
     this.d.changed(e.from);
+    // Age by the server's clock alone. An old offer can't be sent again: it is deleted when the call ends.
+    // After a key change nothing rings until the person has seen the warning.
+    if (news && !(await db.get<Chat>('SELECT * FROM chats WHERE peer = ?', e.from))?.paused) return { peer: e.from, c: news, fresh: clock - e.at < RING_AGE };
   }
-  private async apply(peer: string, id: string, at: number, c: Content): Promise<void> {
+  private async apply(peer: string, id: string, at: number, c: Content): Promise<CallContent | void> {
     const { db, uuid, now } = this.d;
+    // A resend replaces our "could not decrypt" placeholder; any other repeated id is ignored.
+    await db.run("DELETE FROM messages WHERE id = ? AND peer = ? AND kind = 'unreadable'", id, peer);
     switch (c.t) {
       case 'msg': {
-        // A resend replaces our "could not decrypt" placeholder; any other repeated id is ignored.
-        await db.run("DELETE FROM messages WHERE id = ? AND peer = ? AND kind = 'unreadable'", id, peer);
         const n = await db.run(`INSERT OR IGNORE INTO messages (id, peer, mine, kind, text, at, state, reply_to, ttl) VALUES (?,?,0,'msg',?,?,'received',?,?)`, id, peer, c.text, at, c.replyTo ?? null, c.ttl ?? 0);
         if (n && c.attachment) await this.addRemote(peer, id, c.attachment);
         await this.enqueue(peer, uuid(), { t: 'receipt', kind: 'delivered', ids: [id] }, now());
@@ -182,6 +214,10 @@ export class Engine {
       case 'timer':
         await db.run('UPDATE chats SET ttl = ? WHERE peer = ?', c.ttl, peer); await this.info(peer, 'timer', String(c.ttl), 0);
         return;
+      case 'call-offer':
+        return c.call === id && (await this.addCall(peer, id, 0, { video: c.video, end: 'missed', sec: 0 }, at)) ? c : undefined;
+      case 'call-answer': case 'call-update': return c;
+      case 'call-end': return c;
       case 'resend':
         for (const x of c.ids) await db.run("UPDATE jobs SET state = 'queued', resent = resent + 1 WHERE id = ? AND peer = ? AND state = 'done' AND resent < 3", x, peer);
         return;
@@ -339,6 +375,11 @@ export class Engine {
     if (emoji) await this.d.db.run('INSERT OR REPLACE INTO reactions (target, mine, emoji) VALUES (?,?,?)', target, mine, emoji);
     else await this.d.db.run('DELETE FROM reactions WHERE target = ? AND mine = ?', target, mine);
   }
+  private async addCall(peer: string, id: string, mine: 0 | 1, c: CallInfo, at: number) {
+    const ttl = await this.ttl(peer);
+    return this.d.db.run("INSERT OR IGNORE INTO messages (id, peer, mine, kind, text, at, state, ttl, expires_at, read) VALUES (?,?,?,'call',?,?,'received',?,?,?)", id, peer, mine, JSON.stringify(c), at, ttl, mine && ttl ? at + ttl * 1000 : null, mine);
+  }
+  private dropCallJobs(id: string) { return this.d.db.run("DELETE FROM jobs WHERE content LIKE '{\"t\":\"call-%' AND content LIKE ?", `%"call":"${id}"%`); }
   private info(peer: string, kind: Msg['kind'], text: string, mine: 0 | 1) { return this.d.db.run("INSERT INTO messages (id, peer, mine, kind, text, at, state, read) VALUES (?,?,?,?,?,?,'received',1)", this.d.uuid(), peer, mine, kind, text, this.d.now()); }
   private async pause(peer: string) { if (await this.d.db.run('UPDATE chats SET paused = 1 WHERE peer = ? AND paused = 0', peer)) await this.info(peer, 'key_changed', '', 0); }
   private async tombstone(id: string) {

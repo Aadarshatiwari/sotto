@@ -13,11 +13,12 @@ Read `docs/PLAN.md` and `docs/THREAT_MODEL.md` before changing anything that tou
 - `npm run build:android:local` then `npm run e2e`: the real app on emulators `emulator-5570` and `emulator-5572` against the local server. This build allows http and is debug-signed: never distribute it.
 - Device scripts run in order and share the signed-in phones: `e2e`, `e2e-media`, `e2e-relogin`, `e2e-ui`, `e2e-account`. Keep the Mac awake (`caffeinate -i`).
 - `scripts/look.ts`, then `look2.ts`: pictures of the screens in `artifacts/`. `look3.ts`, then `look4.ts`: gestures. `look5.ts <username on 5570>`, then `look6.ts`: GIFs, hold menu, nicknames, backgrounds. `smooth.ts <username on 5570> <username on 5572>`: scrolling speed in a long chat. To judge smoothness, turn animations on (`new Device(serial, name, true)`; the other scripts turn them off), record with `screenrecord`, and look at each frame with `scripts/art/filmstrip.swift <film.mp4> <out.png>`. The screen can't be read while recording or playing sound, so tap by position (`Device.voice`).
+- `scripts/e2e-call.ts <username on 5570> [contact on 5572]`: real voice and video calls through the local relay (coturn). A running call can't be read (its clock ticks), so the script taps by position and reads the chat afterwards.
 - `scripts/phone.sh`: test on a real phone over Wi-Fi. It opens the server and storage ports to the network; `npm run up` closes them. It also leaves an APK that points to the Wi-Fi address, so rebuild before `npm run e2e`.
 - After changing server code run `npm run up` again, or the container keeps the old version.
 
 ## Security rules
-1. Never write our own cryptography or protocol. Only libsignal, libsodium and SQLCipher.
+1. Never write our own cryptography or protocol. Only libsignal, libsodium and SQLCipher. Call media: only WebRTC's own encryption, with its key fingerprints sent inside our encrypted messages.
 2. No plaintext fallback. If encryption fails, the message is not sent.
 3. Private keys never leave the device, enter JavaScript, or appear in logs or errors.
 4. Never open the message database unless `PRAGMA cipher_version` returns a value.
@@ -33,4 +34,4 @@ Read `docs/PLAN.md` and `docs/THREAT_MODEL.md` before changing anything that tou
 ## Working rules
 - Never claim something works without running it. Say what is a stand-in (`apps/mobile/test/world.ts` uses fake crypto).
 - Fix root causes. Never call the app "unhackable" or "fully secure"; it needs an independent audit before public release.
-- Not in version 1: groups, calls, multiple devices, backups, web, stories. Do not block them.
+- Not in version 1: groups, group calls, multiple devices, backups, web, stories. Do not block them.

@@ -1,8 +1,11 @@
-# Adds Wi-Fi access for testing on real phones. Only the app server and the (encrypted) file storage are opened.
+# Adds Wi-Fi access for testing on real phones. Only the app server, the (encrypted) file storage and the call relay are opened.
 services:
   storage:
     ports: ["${LAN_IP}:58333:8333"]
   server:
     environment:
       S3_PUBLIC_ENDPOINT: http://${LAN_IP}:58333
+      TURN_URLS: turn:${LAN_IP}:53478?transport=udp,turn:${LAN_IP}:53478?transport=tcp
     ports: ["${LAN_IP}:58080:8080"]
+  turn:
+    ports: ["${LAN_IP}:53478:3478/udp", "${LAN_IP}:53478:3478/tcp"]

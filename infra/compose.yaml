@@ -36,6 +36,8 @@ services:
       S3_BUCKET: sotto-media
       SMTP_URL: smtp://mail:1025
       EMAIL_PEPPER: ${EMAIL_PEPPER}
+      TURN_URLS: turn:${TURN_HOST:-10.0.2.2}:53478?transport=udp,turn:${TURN_HOST:-10.0.2.2}:53478?transport=tcp
+      TURN_SECRET: ${TURN_SECRET}
       FCM_SERVICE_ACCOUNT_JSON: ${FCM_SERVICE_ACCOUNT_JSON:-}
     ports: ["127.0.0.1:58080:8080"]
     depends_on:
@@ -46,4 +48,10 @@ services:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 3s
       retries: 30
+  # Relays calls. It only ever sees encrypted sound and video. Both phones use relay addresses inside this container, so only
+  # the front port is published. In production also set --external-ip and deny private addresses: see docs/RELEASE.md.
+  turn:
+    image: coturn/coturn:4.7-alpine
+    command: ["-n", "--listening-port=3478", "--realm=sotto", "--use-auth-secret", "--static-auth-secret=${TURN_SECRET}", "--min-port=49160", "--max-port=49260", "--no-cli", "--no-tls", "--no-dtls", "--no-multicast-peers", "--no-software-attribute", "--log-file=stdout"]
+    ports: ["127.0.0.1:53478:3478/udp", "127.0.0.1:53478:3478/tcp"]
 volumes: { pg: {}, s3: {} }

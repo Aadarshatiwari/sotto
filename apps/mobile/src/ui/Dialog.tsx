@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useCallOnTop } from '../lib/calls.ts';
 import { T } from './T.tsx';
 import { fill, useTheme } from './theme.ts';
 
@@ -17,7 +18,8 @@ export function askText(title: string, note: string, value: string, save: (x: st
 export function DialogHost() {
   const t = useTheme(); const d = useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => queue[0]);
   const [text, setText] = useState(''); useEffect(() => { setText(d?.input?.value ?? ''); }, [d]);
-  if (!d) return null;
+  const covered = useCallOnTop();
+  if (!d || covered) return null;
   const close = (c?: Choice) => { queue = queue.slice(1); emit(); if (d.input && c && c.style !== 'cancel') d.input.save(text); c?.onPress?.(); };
   const cancel = d.choices.find((c) => c.style === 'cancel'); const picks = d.choices.some((c) => c.selected !== undefined);
   return <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => close(cancel)}>

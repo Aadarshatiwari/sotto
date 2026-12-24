@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Contact, Envelope, SendMessage } from '@sotto/protocol';
 import { type Api, HttpError, OfflineError } from '../src/core/api.ts';
 import { type Arg, type Db, migrate } from '../src/core/db.ts';
-import { type Crypto, Engine } from '../src/core/engine.ts';
+import { type CallSignal, type Crypto, Engine } from '../src/core/engine.ts';
 
 export const coded = (code: string) => Object.assign(new Error(code), { code });
 export async function openDb(): Promise<Db> {
@@ -23,6 +23,8 @@ export async function openDb(): Promise<Db> {
 export class Server {
   online = true; queue = new Map<string, Envelope[]>(); device = new Map<string, string>(); sentBodies: string[] = [];
   media = new Map<string, { size: number; data: Map<number, string>; ready: boolean; to: string }>();
+  /** The server's clock, when a test needs it to differ from the phones'. */
+  clock: number | undefined;
   failParts = 0; loseSendReply = 0; allowed = true;
 }
 export class Phone {
@@ -30,8 +32,9 @@ export class Phone {
   changedKey = new Set<string>(); encryptError: string | null = null; decryptFails = 0; disk = new Map<string, string>(); free = 1e12; now = 1_800_000_000_000; uploads: number[] = []; contacts: Contact[] = []; crash: string | null = null;
   id: string; s: Server;
   constructor(id: string, s: Server) { this.id = id; this.s = s; s.queue.set(id, []); s.device.set(id, randomUUID()); }
+  onCall: (s: CallSignal) => void = () => {};
   private die(at: string) { if (this.crash === at) { this.crash = null; throw new Error('crash:' + at); } }
-  async open(): Promise<this> { this.db ??= await openDb(); this.engine = new Engine({ db: this.db, api: this.api(), crypto: this.crypto(), files: { uri: (n) => n, remove: async (n) => { this.disk.delete(n); }, freeBytes: () => this.free, size: (n) => this.disk.get(n)?.length ?? -1 }, uuid: randomUUID, now: () => this.now, changed: () => {} }); return this; }
+  async open(): Promise<this> { this.db ??= await openDb(); this.engine = new Engine({ onCall: (x) => this.onCall(x), db: this.db, api: this.api(), crypto: this.crypto(), files: { uri: (n) => n, remove: async (n) => { this.disk.delete(n); }, freeBytes: () => this.free, size: (n) => this.disk.get(n)?.length ?? -1 }, uuid: randomUUID, now: () => this.now, changed: () => {} }); return this; }
   private api(): Api {
     const s = this.s; const net = () => { if (!s.online) throw new OfflineError(); };
     return {
@@ -44,7 +47,7 @@ export class Phone {
         if (!q.some((e) => e.clientMsgId === m.clientMsgId)) q.push({ id: randomUUID(), clientMsgId: m.clientMsgId, from: this.id, fromDevice: s.device.get(this.id)!, type: m.type, ciphertext: m.ciphertext, at: this.now });
         if (s.loseSendReply-- > 0) throw new OfflineError();
       },
-      messages: async () => { net(); return { messages: s.queue.get(this.id)!.slice(0, 50), more: s.queue.get(this.id)!.length > 50 }; },
+      messages: async () => { net(); return { messages: s.queue.get(this.id)!.slice(0, 50), more: s.queue.get(this.id)!.length > 50, now: s.clock }; },
       ack: async (ids) => { this.die('before-ack'); net(); s.queue.set(this.id, s.queue.get(this.id)!.filter((e) => !ids.includes(e.id))); },
       createMedia: async (size, to) => { net(); const id = randomUUID(); s.media.set(id, { size, data: new Map(), ready: false, to }); return { id, partBytes: 0, parts: 0 }; },
       partUrl: async (id, n) => { net(); return `${id}/${n}`; },

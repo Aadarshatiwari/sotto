@@ -8,8 +8,9 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text as RNText, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import type { Att, Msg } from '../core/db.ts';
+import { type Att, callInfo, type Msg } from '../core/db.ts';
 import { act, engine } from '../lib/app.ts';
+import { call, shrink, useOngoing } from '../lib/calls.ts';
 import { openCopy, photoData } from '../lib/media.ts';
 import { peekPhoto } from '../lib/photos.ts';
 import { ask } from './Dialog.tsx';
@@ -36,6 +37,14 @@ function System({ m }: { m: Line }) {
   const text = timer ? `${m.mine ? 'You' : 'They'} ${Number(m.text) ? `set messages to disappear after ${ttlName(Number(m.text))}` : 'turned off disappearing messages'}.` : 'This person’s security key changed. They may have a new phone, or someone may be intercepting messages. Compare safety numbers to be sure.';
   return <View style={{ alignSelf: 'center', maxWidth: '84%', marginVertical: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, flexDirection: 'row', gap: 8, backgroundColor: timer ? t.raised : t.warnBg }}><Ionicons name={timer ? 'timer-outline' : 'shield-outline'} size={16} color={timer ? t.dim : t.accent} style={{ marginTop: 1 }} /><T size={13.5} dim={timer} style={{ flexShrink: 1 }}>{text}</T></View>;
 }
+/** One line per call. A tap calls back. */
+export const callText = (text: string, mine: boolean) => { const c = callInfo(text); const what = c.video ? 'video call' : 'voice call';
+  return c.end === 'done' ? `${c.video ? 'Video' : 'Voice'} call, ${clock(c.sec * 1000)}` : mine ? { unanswered: `No answer to your ${what}`, declined: `Your ${what} was declined`, busy: 'They were on another call', failed: `Your ${what} didn’t connect`, missed: `No answer to your ${what}` }[c.end] : c.end === 'declined' ? `You declined a ${what}` : c.end === 'failed' ? `A ${what} didn’t connect` : `Missed ${what}`; };
+function CallLine({ m, onHold }: { m: Line; onHold: () => void }) {
+  const t = useTheme(); const c = callInfo(m.text); const now = useOngoing(m.id); const missed = !now && !m.mine && c.end === 'missed'; const text = now ? `${c.video ? 'Video' : 'Voice'} call now` : callText(m.text, !!m.mine);
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${text}. ${time(m.at)}`} accessibilityHint={now ? 'Returns to the call' : 'Calls again'} onPress={() => (now ? shrink(false) : void call.start(m.peer, c.video))} onLongPress={onHold} android_ripple={{ color: t.line }} style={{ alignSelf: 'center', overflow: 'hidden', marginVertical: 8, paddingHorizontal: 14, minHeight: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: t.raised }}>
+    <Ionicons name={c.video ? 'videocam' : 'call'} size={16} color={missed ? t.danger : t.calm} /><T size={14} weight="500" color={missed ? t.danger : undefined}>{text}</T><T size={12} dim>{time(m.at)}</T></Pressable>;
+}
 export const Bubble = memo(function Bubble({ m, name, first, last, onHold, onReply, onLove }: { m: Line; name: string; first: boolean; last: boolean; onHold: (m: Line) => void; onReply?: (m: Line) => void; onLove?: (m: Line) => void }) {
   const t = useTheme(); const mine = !!m.mine; const x = useSharedValue(0), armed = useSharedValue(false);
   const come = useSharedValue(born.get(m.id) && !played.has(m.id) ? 0 : 1);
@@ -53,6 +62,7 @@ export const Bubble = memo(function Bubble({ m, name, first, last, onHold, onRep
   const love = onLove && m.kind === 'msg' ? () => { buzz(); if (!loved) setHearts((n) => n + 1); onLove(m); } : undefined;
   const tap = useTaps(love); const hold = () => { buzz(); onHold(m); };
   if (m.kind === 'key_changed' || m.kind === 'timer') return <System m={m} />;
+  if (m.kind === 'call') return <CallLine m={m} onHold={hold} />;
 
   const body = m.kind === 'deleted' ? 'Message deleted' : m.kind === 'unreadable' ? 'This message couldn’t be decrypted. Asking for it again.' : m.text;
   const st = STATE[m.state]; const media = m.att && (m.att.kind === 'photo' || m.att.kind === 'video'); const big = m.kind === 'msg' && !m.att && !m.reply_to && onlyEmoji(body);

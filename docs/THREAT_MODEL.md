@@ -4,7 +4,7 @@ Status: built (24 December 2026). [STATUS.md](STATUS.md) says which claims were 
 
 ## 1. What we protect
 
-- Content of messages, photos, videos, documents and voice notes
+- Content of messages, photos, videos, documents, voice notes and calls
 - File names, captions, reactions, replies and read states
 - Private keys, session state, file keys and local database keys
 - Message history and media stored on the phone
@@ -39,6 +39,7 @@ Status: built (24 December 2026). [STATUS.md](STATUS.md) says which claims were 
 - IP address, app version, and when a user is connected
 - The email address at sign-in, while sending the code. The email provider sees it too
 - Who messages whom and when, even after the rows are deleted
+- Calls look like messages to it, but the timing and a request for relay access show that a call is likely. The relay (coturn) sees both IP addresses, the times and the amount of data
 
 **Never sent to it:** plaintext, file names, captions, thumbnails, file keys, private keys or safety-number
 results. It is not told which messages are receipts or reactions, though timing and size may suggest it.
@@ -70,6 +71,15 @@ these deletions, so their retention must be short (proposed: 7 days) and disclos
 10. **Supply-chain compromise** of dependencies, build tools or the app store. Pinning and scanning reduce this.
 11. **Forensic recovery.** Flash storage may retain deleted data. It is encrypted, but erasure is not certain.
 12. **Metadata inside documents.** Photos are cleaned, and GIFs lose comments and app data; documents are sent unchanged, with a warning.
+
+13. **IP addresses in calls.** Phones connect directly when they can, so the person you call can learn your IP address, and with it your
+    rough location. Nothing is revealed before you answer. "Hide my IP address in calls" in Settings sends everything through the relay instead.
+
+**Calls** use WebRTC, which encrypts sound and video between the two phones (DTLS-SRTP). The fingerprints of its keys travel only inside
+our end-to-end encrypted messages, so neither the server nor the relay can put itself in the middle unless it already replaced a contact's
+identity key (point 3). A chat paused by a key change neither rings nor calls. Call media is not covered by libsignal's post-quantum
+protection. WebRTC is a large native library that handles data from contacts, which adds attack surface: keep it up to date.
+Connection details are deleted from the phone when a call ends; the chat keeps the kind, time and length.
 
 Forwarded files are encrypted again with a new key. Nicknames and chat backgrounds never leave the phone. Up to 24 MB of recently seen photos and the last chats opened stay
 decrypted in memory, never on disk. Photos are dropped when the app goes to the background, chats when anything in them changes. The built-in

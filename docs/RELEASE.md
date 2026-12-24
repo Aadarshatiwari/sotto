@@ -20,7 +20,16 @@ Nothing here has been done yet unless [STATUS.md](STATUS.md) says so. Steps mark
 8. Turn off or shorten request logs at the proxy and host, which record IP addresses.
 9. Use a real mail provider for `SMTP_URL` and set `MAIL_FROM`.
 
+## Call relay
+Without a relay, calls fail between many mobile networks. Run coturn on its own host with a public IP address.
+1. Set `TURN_URLS` (for example `turn:calls.example.com:3478?transport=udp,turns:calls.example.com:5349?transport=tcp`) and the same long random `TURN_SECRET` for the server and coturn.
+2. Start it with `--use-auth-secret --static-auth-secret=... --realm=... --external-ip=<public IP> --cert --pkey --no-multicast-peers --no-cli`. Open 3478 (UDP and TCP), 5349 and the relay port range.
+3. Block private addresses, or the relay becomes a way into your network: `--denied-peer-ip=` for 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 and their IPv6 equivalents. Add `--user-quota` and `--total-quota`.
+4. Its log holds IP addresses: keep it short or off. Video through the relay uses real bandwidth (roughly 1 to 2 GB an hour per call), which costs money.
+5. Play Console: declare the microphone and camera foreground services, with a short video of a call.
+
 ## Push notifications
+Android cuts the network of an app about 5 seconds after it leaves the screen, so **calls only ring in a closed app once push works.**
 1. **Owner:** create a Firebase project with an Android app for `app.sotto.messenger`.
 2. Build with `GOOGLE_SERVICES_JSON=/path/to/google-services.json`. Put the service account JSON in the server's `FCM_SERVICE_ACCOUNT_JSON`. Commit neither.
 3. Test with the app closed, the phone locked, and after a reboot.

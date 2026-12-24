@@ -328,13 +328,13 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
       later(notify(m.to, 'messages'));
       return { accepted: true };
     });
-    a.get('/v1/messages', async (req): Promise<{ messages: P.Envelope[]; more: boolean }> => {
+    a.get('/v1/messages', async (req): Promise<{ messages: P.Envelope[]; more: boolean; now: number }> => {
       const { rows } = await db.query(
         `SELECT e.id, e.client_msg_id, d.account_id, d.id AS dev, e.type, e.ciphertext, e.created_at FROM envelopes e JOIN devices d ON d.id = e.sender_device
          WHERE e.recipient_device = $1 AND e.expires_at > now() ORDER BY e.seq LIMIT 51`, [req.auth.deviceId]);
       return {
         messages: rows.slice(0, 50).map((r) => ({ id: r.id, clientMsgId: r.client_msg_id, from: r.account_id, fromDevice: r.dev, type: r.type, ciphertext: r.ciphertext.toString('base64'), at: r.created_at.getTime() })),
-        more: rows.length > 50,
+        more: rows.length > 50, now: Date.now(),
       };
     });
     a.post('/v1/messages/ack', async (req, reply) => {
@@ -350,6 +350,12 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
       if (!r) throw new ApiError(404, 'not_found');
       return r as { id: string; storage_key: string; upload_id: string; byte_size: string; state: string };
     };
+    /** Short-lived access to the call relay (coturn's shared-secret scheme). The name is random, so the relay does not learn whose call it is. */
+    a.get('/v1/calls/ice', { config: limit(30) }, async (): Promise<P.IceServers> => {
+      if (!config.TURN_URLS) return { iceServers: [] };
+      const username = `${Math.floor(Date.now() / 1000) + 6 * 3600}:${randomBytes(9).toString('base64url')}`;
+      return { iceServers: [{ urls: config.TURN_URLS.split(',').map((u) => u.trim()), username, credential: createHmac('sha1', config.TURN_SECRET).update(username).digest('base64') }] };
+    });
     a.post('/v1/media', { config: limit(60) }, async (req) => {
       const b = parse(P.createMedia, req.body);
       const devices: string[] = [];
