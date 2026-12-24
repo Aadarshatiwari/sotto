@@ -15,4 +15,5 @@ const take = b.find('Answer') ?? { x: 754, y: 2118 }; press(b, take); await unti
 await sleep(2200); await a.tap('Voice call'); await b.tap('Answer', 20_000); await until('call on both', () => on(a) && on(b)); await sleep(3000);
 a.sh('svc wifi disable'); await sleep(9000); a.shot('switched'); await sleep(27_000); if (!on(a) || !on(b)) throw new Error('the call did not survive the network change'); a.shot('switched-later'); b.shot('switched-later');
 a.sh('svc wifi enable'); await sleep(8000); if (!on(a) || !on(b)) throw new Error('the call did not survive the way back'); a.shot('back'); press(a, end); await until('over', () => !on(a) && !on(b)); ok('a call survives switching from Wi-Fi to mobile data and back');
+await sleep(3000); a.back(); await a.see("Settings"); // after the "call ended" screen has gone; the next script starts from the chat list
 if (/FATAL EXCEPTION/.test(a.sh('logcat -d') + b.sh('logcat -d'))) throw new Error('crash in the log'); console.log(`${n} checks passed`);

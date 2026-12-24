@@ -1,4 +1,4 @@
-# Status, 24 December 2026
+# Status, 25 December 2026
 
 **Sotto is a working Android build, tested on emulators and briefly on one real phone. It is not ready for public launch.** The blockers are listed below. It has had no independent security audit, and passing tests do not prove that there are no flaws.
 
@@ -8,8 +8,8 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 
 | What | How | Result |
 |---|---|---|
-| Server: accounts, isolation between users, keys, delivery, media deletion, blocking, rate limits, leak scan | `npm test -w @sotto/server` (real PostgreSQL, SeaweedFS, libsignal clients) | 32/32 |
-| App logic: queue, crashes, retries, hostile content, timers, transfers | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto and a stand-in server** | 33/33 |
+| Server: accounts, isolation between users, keys, delivery, media deletion, blocking, rate limits, leak scan, short-lived relay access for calls | `npm test -w @sotto/server` (real PostgreSQL, SeaweedFS, libsignal clients) | 34/34 |
+| App logic: queue, crashes, retries, hostile content, timers, transfers, call logic | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto, a stand-in server and stand-in call media** | 46/46 |
 | Encryption on Android: tampering, replay, order, key change, file encryption, video conversion | `:secure-core:connectedDebugAndroidTest` (real libsignal, SQLCipher, libsodium) | 19/19 |
 | Text: sign-up, requests, offline both ways, read state, safety numbers, delete for everyone, scans of server, phone files and logs | `scripts/e2e.ts` | 14/14 |
 | Photo, video, voice note; GPS and description removed from a photo; server copy deleted; photo opens offline after a restart; voice note plays on vibrate | `scripts/e2e-media.ts` | 7/7 |
@@ -20,7 +20,10 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 | Updating from the previous version (old database): chat and voice note survive, and a new message arrives | by script on two emulators, once | passed |
 | Version 0.2: double tap to love, hold menu (reply, forward, save, copy, delete), built-in and gallery GIFs, nicknames, backgrounds. Hidden text is removed from GIFs; a photo background is encrypted on disk | `scripts/look5.ts`, then `look6.ts` | 11/11 |
 | Version 0.3 look: brighter colours, new icon, row of recent people, message animation. Scrolling a chat of 110 messages: 3% late frames, 4% in version 0.2 (one run each, emulator only) | `scripts/smooth.ts`; screens checked by eye in both themes | passed |
-| Release build: 65 MB APK (arm64), 16 KB aligned, refuses non-https server when `SOTTO_RELEASE=1`, colour contrast at least 4.5:1 | build tools and scripts | passed |
+| Version 0.4 calls: voice, video, camera off, on and flip, decline, giving up, chat during a call, call kept in the background, relay with a hidden IP address, no names or call details in logs | `scripts/e2e-call.ts` (emulators: fake camera, silent microphone) | 11/11 |
+| Calls in awkward moments: ringing over an open menu, answering while recording a voice note, Wi-Fi to mobile data and back | `scripts/e2e-call2.ts` | 3/3 |
+| Call screen complete about 0.17 s after the tap. Video arrives at about 8.5 pictures a second, the same as the emulator's fake camera makes by itself (8.6) | film and frame times, one run each | measured |
+| Release build: 79 MB APK (65 MB before calls) (arm64), 16 KB aligned, refuses non-https server when `SOTTO_RELEASE=1`, colour contrast at least 4.5:1 | build tools and scripts | passed |
 | One real Android phone (model not recorded) with an emulator, over Wi-Fi: sign-up, contact request, text both ways, photo from the in-app camera, 6-second voice note played in full, server copies deleted | by hand, `scripts/phone.sh` | passed |
 | Same phone: message written offline sends itself later, app lock, scanning the safety-number QR code | by hand, **reported by the owner**, not observed by a test | worked |
 | No secrets in Git history | gitleaks | none found |
@@ -40,8 +43,15 @@ The 30-day expiry was tested by changing timestamps, not by waiting.
 - Found by the owner on a real phone: the app did not feel smooth. The test phones had animations switched off, which hid it. A chat opened empty and then jumped, messages jumped after the keyboard, each letter and each send redrew the whole chat, and every voice note in view loaded a player. A reused row could also play another message's voice note.
 - After the redesign: the keyboard covered the sign-in button, the recording meter froze, some avatars had no colour, and holding a link opened it instead of the menu.
 
+- Calls (0.4): Mute pressed before the line was open only looked muted. A phone with a wrong clock did not ring. A call whose sending seemed to fail could keep ringing. After an app was closed during a call, calling again was refused as busy. A voice and a video call at the same moment could turn on a camera.
+- The chat list could hide the newest chat above the top edge, and new contacts without messages were last.
+
 ## Implemented but not verified
-- Version 0.3.1 on a real phone, above all how smooth it feels. On emulators the full test (38/38), the features (11/11) and the gestures passed on the same file, and films showed no jumps when opening a chat, opening the keyboard or sending.
+- Calls on real phones: sound, echo, real cameras, headphones and Bluetooth, battery, and smoothness at 30 pictures a second.
+- **Calls ring only while Sotto is open.** Android cuts a background app's network after about 5 seconds, so ringing needs Firebase push. Calls outside the home network also need a public relay.
+- A GIF forwarded with the keyboard open was once hidden behind it. The fix is reasoned: the fault did not come back in 8 tries without it.
+- The chat list fixes have no test of their own.
+- Version 0.4 on a real phone. On emulators the full test (38/38), the features (11/11), the gestures (6/6) and the calls (14/14) passed on the same code, built for the local server. Smoothness films were made for 0.3.1, and films showed no jumps when opening a chat, opening the keyboard or sending.
 - Push notifications: only the payload is tested. Needs a Firebase project. **Without it, messages arrive only while the app is running.**
 - More than one real phone model, Android versions other than 17, and processors other than arm64.
 - Block and report buttons in the app (the server side is tested).

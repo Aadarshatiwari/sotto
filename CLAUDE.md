@@ -14,6 +14,7 @@ Read `docs/PLAN.md` and `docs/THREAT_MODEL.md` before changing anything that tou
 - Device scripts run in order and share the signed-in phones: `e2e`, `e2e-media`, `e2e-relogin`, `e2e-ui`, `e2e-account`. Keep the Mac awake (`caffeinate -i`).
 - `scripts/look.ts`, then `look2.ts`: pictures of the screens in `artifacts/`. `look3.ts`, then `look4.ts`: gestures. `look5.ts <username on 5570>`, then `look6.ts`: GIFs, hold menu, nicknames, backgrounds. `smooth.ts <username on 5570> <username on 5572>`: scrolling speed in a long chat. To judge smoothness, turn animations on (`new Device(serial, name, true)`; the other scripts turn them off), record with `screenrecord`, and look at each frame with `scripts/art/filmstrip.swift <film.mp4> <out.png>`. The screen can't be read while recording or playing sound, so tap by position (`Device.voice`).
 - `scripts/e2e-call.ts <username on 5570> [contact on 5572]`: real voice and video calls through the local relay (coturn). A running call can't be read (its clock ticks), so the script taps by position and reads the chat afterwards.
+- `scripts/e2e-call2.ts <name shown on 5570> <name shown on 5572>`: calls in awkward moments (open menu, recording, network change). Run it after `e2e-call.ts`.
 - `scripts/phone.sh`: test on a real phone over Wi-Fi. It opens the server and storage ports to the network; `npm run up` closes them. It also leaves an APK that points to the Wi-Fi address, so rebuild before `npm run e2e`.
 - After changing server code run `npm run up` again, or the container keeps the old version.
 
