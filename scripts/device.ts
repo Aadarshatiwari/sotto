@@ -36,6 +36,8 @@ export class Device {
   back() { this.sh('input keyevent 4'); }
   launch() { this.sh(`am start -W -n ${APP}/.MainActivity`); }
   kill() { this.sh(`am force-stop ${APP}`); }
+  /** Clearing data while the app is on screen makes Android close the next launch, so leave it first. */
+  async reset() { this.kill(); this.sh('input keyevent 3'); await sleep(800); this.sh(`pm clear ${APP}`); this.sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); await sleep(1200); this.launch(); }
   net(on: boolean) { this.sh(`cmd connectivity airplane-mode ${on ? 'disable' : 'enable'}`); }
   shot(name: string): string { const p = `artifacts/${this.name}-${name}.png`; execFileSync('mkdir', ['-p', 'artifacts']); execFileSync('/bin/sh', ['-c', `"${ADB}" -s ${this.serial} exec-out screencap -p > "${p}"`]); return p; }
 }
@@ -47,7 +49,7 @@ export async function mailCode(email: string, after: number): Promise<string> {
   throw new Error('no email for ' + email);
 }
 export async function signUp(d: Device, name: string) {
-  d.sh(`pm clear ${APP}`); d.sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); d.launch();
+  await d.reset();
   const email = `${name}@example.test`, t = Date.now() - 2000;
   await d.see('email', 60_000); await d.type('email', email); await d.tap('Send code'); await d.see('code'); await d.type('code', await mailCode(email, t)); await d.tap('Continue');
   await d.see('username'); await d.type('username', name); d.sh('input keyevent 111'); await sleep(400); await d.tap('Create account'); await d.see(/quiet in here/, 40_000);

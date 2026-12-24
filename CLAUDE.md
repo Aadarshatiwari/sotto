@@ -11,6 +11,7 @@ Read `docs/PLAN.md` and `docs/THREAT_MODEL.md` before changing anything that tou
   - `./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a`
 - Set `JAVA_HOME` to JDK 17 and `ANDROID_HOME` to the SDK. `android/` is generated: change `app.config.ts` or `plugins/` instead.
 - `npm run build:android:local` then `npm run e2e`: the real app on emulators `emulator-5570` and `emulator-5572` against the local server. This build allows http and is debug-signed: never distribute it.
+- Device scripts run in order and share the signed-in phones: `e2e`, `e2e-media`, `e2e-relogin`, `e2e-ui`, `e2e-account`. Keep the Mac awake (`caffeinate -i`).
 - After changing server code run `npm run up` again, or the container keeps the old version.
 
 ## Security rules

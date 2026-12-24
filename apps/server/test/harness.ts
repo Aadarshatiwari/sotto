@@ -126,10 +126,10 @@ export class Client {
     const kyberPreKeys = []; for (let i = 0; i < n; i++) kyberPreKeys.push(await mkKyber(base + i));
     return { signedPreKey: { keyId: base, publicKey: b64(sp.getPublicKey().serialize()), signature: b64(sig) }, lastResortKyber: await mkKyber(base + 100000), preKeys, kyberPreKeys };
   }
-  async signUp(n = 10): Promise<this> {
+  async signUp(n = 10, base = 1): Promise<this> {
     await call(this.w, 'POST', '/v1/auth/email/start', undefined, { email: this.email });
     const v = await call(this.w, 'POST', '/v1/auth/email/verify', undefined, { email: this.email, code: this.w.codes.get(this.email) });
-    const r = await call(this.w, 'POST', '/v1/accounts', undefined, { setupToken: v.body.setupToken, username: this.name, registrationId: this.identity.reg, identityKey: b64(this.identity.key.getPublicKey().serialize()), keys: await this.keys(n) });
+    const r = await call(this.w, 'POST', '/v1/accounts', undefined, { setupToken: v.body.setupToken, username: this.name, registrationId: this.identity.reg, identityKey: b64(this.identity.key.getPublicKey().serialize()), keys: await this.keys(n, base) });
     if (r.status !== 200) throw new Error('sign-up failed: ' + JSON.stringify(r));
     Object.assign(this, { accountId: r.body.accountId, deviceId: r.body.deviceId, session: r.body.session });
     return this;

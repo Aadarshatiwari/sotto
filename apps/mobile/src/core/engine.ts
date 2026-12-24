@@ -81,8 +81,8 @@ export class Engine {
     this.d.changed();
   }
   /** The user has seen the key-change warning and wants to continue. */
-  async acceptKey(peer: string): Promise<void> {
-    await this.d.crypto.acceptIdentity(peer);
+  async acceptKey(peer: string, shownDigits: string): Promise<void> {
+    await this.d.crypto.acceptIdentity(peer, shownDigits);
     await this.d.db.run('UPDATE chats SET paused = 0 WHERE peer = ?', peer);
     this.d.changed(peer);
   }
@@ -129,6 +129,8 @@ export class Engine {
       const { messages, more } = await api.messages();
       if (!messages.length) return;
       const done: string[] = [];
+      // Someone may have accepted us and written after our last contact refresh. Look again before treating them as a stranger.
+      for (const e of messages) if ((await this.d.db.get<Chat>('SELECT * FROM chats WHERE peer = ?', e.from))?.state !== 'accepted') { await this.contacts(); break; }
       for (const e of messages) { await this.incoming(e); done.push(e.id); }
       await api.ack(done);
       // Only now may the crash-safe copy go. If we stop before this, the envelope is simply processed again.
@@ -238,10 +240,14 @@ export class Engine {
   // ---- Files ----
   transfers(): Promise<void> {
     this.transferring ??= (async () => {
+      // One file that keeps failing must not hold up the others.
+      let failed: unknown;
+      const each = async (list: Att[], f: (a: Att) => Promise<void>) => { for (const a of list) try { await f(a); } catch (e) { if (code(e) !== 'ERR_NETWORK') throw e; failed ??= e; } };
       try {
-        for (const a of await this.d.db.all<Att>("SELECT * FROM attachments WHERE state IN ('queued','uploading') ORDER BY rowid")) await this.upload(a);
-        for (const a of await this.d.db.all<Att>("SELECT * FROM attachments WHERE state = 'remote' ORDER BY rowid")) await this.download(a);
+        await each(await this.d.db.all<Att>("SELECT * FROM attachments WHERE state IN ('queued','uploading') ORDER BY rowid"), (a) => this.upload(a));
+        await each(await this.d.db.all<Att>("SELECT * FROM attachments WHERE state = 'remote' ORDER BY rowid"), (a) => this.download(a));
         for (const a of await this.d.db.all<Att>("SELECT * FROM attachments WHERE state = 'done' AND acked = 0 AND media_id IS NOT NULL")) await this.ackFile(a);
+        if (failed) throw failed;
       } finally { this.transferring = null; }
     })();
     return this.transferring;
@@ -287,6 +293,7 @@ export class Engine {
       await set('done', name);
     } catch (e) {
       if (e instanceof HttpError && e.status === 404) return set('gone');
+      if (code(e) === 'ERR_TAMPERED') return set('tampered');
       if (e instanceof OfflineError || code(e) === 'ERR_NETWORK' || (e instanceof HttpError && [401, 429].includes(e.status))) throw e;
       return set('failed');
     }

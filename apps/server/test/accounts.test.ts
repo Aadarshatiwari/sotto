@@ -47,6 +47,11 @@ test('sessions expire', async () => {
   await w.db.query("UPDATE sessions SET last_used_at = now() - interval '31 days' WHERE device_id = $1", [c.deviceId]);
   expect((await c.api('GET', '/v1/contacts')).status).toBe(401);
 });
+test('signing in again on the same phone keeps the device, its waiting messages and its key count', async () => {
+  const a = await new Client(w, 'again_a').signUp(), b = await new Client(w, 'again_b').signUp(100); await befriend(a, b); await a.send(b.accountId, 'waiting'); const dev = b.deviceId;
+  for (let i = 1; i < 5; i++) await b.signUp(100, 1 + i * 1000);
+  expect(b.deviceId).toBe(dev); expect((await b.api('GET', '/v1/keys/count')).body).toEqual({ ec: 100, kyber: 100 }); expect(await b.receive()).toEqual(['waiting']);
+});
 test('contact requests need approval', async () => {
   const [a, b] = await Promise.all([new Client(w, 'irene').signUp(), new Client(w, 'jonas').signUp()]);
   await a.api('POST', '/v1/contacts/requests', { username: 'jonas' });

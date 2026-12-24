@@ -59,8 +59,8 @@ class SecureCoreModule : Module() {
     }
     AsyncFunction("received") { env: String -> vault { it.received(env) } }
     AsyncFunction("peer") { p: String -> vault { v -> v.peer(p).let { mapOf("known" to it.known, "verified" to it.verified, "changed" to it.changed) } } }
-    AsyncFunction("acceptIdentity") { p: String -> vault { it.acceptIdentity(p) } }
-    AsyncFunction("setVerified") { p: String, x: Boolean -> vault { it.setVerified(p, x) } }
+    AsyncFunction("acceptIdentity") { p: String, shown: String -> vault { it.acceptIdentity(p, shown) } }
+    AsyncFunction("setVerified") { p: String, x: Boolean, shown: String -> vault { it.setVerified(p, x, shown) } }
     AsyncFunction("safetyNumber") { p: String -> vault { v -> v.safetyNumber(p).let { mapOf("digits" to it.digits, "qr" to b64(it.qr)) } } }
     AsyncFunction("matchesQr") { p: String, qr: String -> vault { v -> v.matchesQr(p, try { un(qr) } catch (_: IllegalArgumentException) { ByteArray(0) }) } }
 

@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Modal, Pressable, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Modal, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Att, Chat, Msg } from '../../core/db.ts';
 import { act, db, engine, useQuery } from '../../lib/app.ts';
@@ -25,19 +25,23 @@ export default function ChatScreen() {
   const [limit, setLimit] = useState(PAGE), [text, setText] = useState(''), [reply, setReply] = useState<Line | null>(null), [held, setHeld] = useState<Line | null>(null), [sheet, setSheet] = useState(false), [busy, setBusy] = useState(false);
   const chat = useQuery(() => db.get<Chat>('SELECT * FROM chats WHERE peer = ?', peer), [peer], peer); const lines = useQuery(() => load(peer, limit), [peer, limit], peer);
   const seen = useCallback(() => { if (AppState.currentState === 'active') void act(() => engine.markRead(peer)); }, [peer]);
+  // Stay at the newest message when one arrives or the keyboard opens, unless the user has scrolled up. Only their own scrolling changes this.
+  const list = useRef<FlashListRef<Line | string>>(null), follow = useRef(true);
+  const toEnd = useCallback(() => { if (follow.current) requestAnimationFrame(() => { void list.current?.scrollToEnd({ animated: false }); }); }, []);
+  const scrolled = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => { const { contentOffset: o, contentSize: c, layoutMeasurement: v } = e.nativeEvent; follow.current = c.height - o.y - v.height < 120; }, []);
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
   useEffect(() => { if (focused && lines?.some((l) => !l.mine && !l.read)) seen(); const s = AppState.addEventListener('change', (x) => { if (x === 'active' && focused) seen(); }); return () => s.remove(); }, [lines, focused, seen]);
   const rows = useMemo(() => { const out: (Line | string)[] = []; let d = ''; for (const l of lines ?? []) { const x = day(l.at); if (x !== d) out.push((d = x)); out.push(l); } return out; }, [lines]);
   if (chat === undefined || !lines) return <Screen title=""><Loading /></Screen>;
   if (!chat) return <Screen title="Chat"><Empty icon="chatbubble-outline" title="This chat is gone" note="It may have been removed." /></Screen>;
-  const send = () => { const x = text.trim(); if (!x) return; setText(''); const r = reply?.id; setReply(null); void act(() => engine.sendText(peer, x.slice(0, 8000), r)).catch(() => { setText(x); Alert.alert('Couldn’t save your message'); }); };
-  const attach = (f: () => Promise<Parameters<typeof engine.sendFile>[1] | null>) => async () => { setSheet(false); setBusy(true); try { const a = await f(); if (a) { const r = reply?.id; setReply(null); await act(() => engine.sendFile(peer, a, '', r)); } } catch (e) { Alert.alert('Couldn’t attach that', e instanceof MediaError ? e.message : 'Try a different file.'); } finally { setBusy(false); } };
+  const send = () => { const x = text.trim(); if (!x) return; follow.current = true; setText(''); const r = reply?.id; setReply(null); void act(() => engine.sendText(peer, x.slice(0, 8000), r)).catch(() => { setText(x); Alert.alert('Couldn’t save your message'); }); };
+  const attach = (f: () => Promise<Parameters<typeof engine.sendFile>[1] | null>) => async () => { setSheet(false); setBusy(true); try { const a = await f(); if (a) { follow.current = true; const r = reply?.id; setReply(null); await act(() => engine.sendFile(peer, a, '', r)); } } catch (e) { Alert.alert('Couldn’t attach that', e instanceof MediaError ? e.message : 'Try a different file.'); } finally { setBusy(false); } };
   const verb = (f: () => Promise<unknown>) => { setHeld(null); void act(f); };
   return <Screen title={chat.username} right={<><Avatar name={chat.username} size={36} /><IconButton name="ellipsis-vertical" label={`Details for ${chat.username}`} onPress={() => router.push(`/contact/${peer}`)} /></>}>
     <NetBanner />{!!chat.paused && <Notice onPress={() => router.push(`/verify/${peer}`)} action="Review">{chat.username}’s security key changed. Sending is paused until you review it.</Notice>}
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={insets.top}>
-      {rows.length ? <FlashList data={rows} keyExtractor={(x) => (typeof x === 'string' ? 'd' + x : x.id)} getItemType={(x) => (typeof x === 'string' ? 'day' : x.att ? x.att.kind : 'text')} maintainVisibleContentPosition={{ startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.2 }} onStartReached={() => { if (lines.length >= limit) setLimit(limit + PAGE); }} keyboardDismissMode="interactive" contentContainerStyle={{ paddingVertical: 8 }}
+      {rows.length ? <FlashList ref={list} onLayout={toEnd} onContentSizeChange={toEnd} onScrollEndDrag={scrolled} onMomentumScrollEnd={scrolled} data={rows} keyExtractor={(x) => (typeof x === 'string' ? 'd' + x : x.id)} getItemType={(x) => (typeof x === 'string' ? 'day' : x.att ? x.att.kind : 'text')} maintainVisibleContentPosition={{ startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.2 }} onStartReached={() => { if (lines.length >= limit) setLimit(limit + PAGE); }} keyboardDismissMode="interactive" contentContainerStyle={{ paddingVertical: 8 }}
         renderItem={({ item }) => typeof item === 'string' ? <T size={12} dim style={{ textAlign: 'center', marginVertical: 10 }}>{item}</T> : <Bubble m={item} onHold={setHeld} />} />
         : <Empty icon="lock-closed-outline" title={`You and ${chat.username}`} note="Messages here are encrypted on your phones. Compare safety numbers to confirm you’re really talking to each other." />}
       {chat.state === 'accepted' ? <View style={{ borderTopWidth: 1, borderColor: t.line, padding: 8, gap: 6 }}>

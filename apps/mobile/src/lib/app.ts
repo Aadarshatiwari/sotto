@@ -71,11 +71,12 @@ export function boot(): Promise<void> {
   })();
   return booting;
 }
+/** Also used to sign in again on the same phone: the identity already exists then, so history and safety numbers stay. */
 export async function finishSignUp(setupToken: string, username?: string): Promise<void> {
   const id = await core.createIdentity();
   const me = await api.register({ setupToken, ...(username ? { username } : {}), registrationId: id.registrationId, identityKey: id.identityKey, keys: await core.generateKeys(100) });
   await core.setSecret('account_id', me.accountId); await core.setSecret('me', JSON.stringify(me));
-  await openDb(); set({ me, phase: 'ready', signedOutRemotely: false }); start();
+  await openDb(); set({ me, phase: 'ready', signedOutRemotely: false, net: 'connecting' }); start();
 }
 /** The server no longer accepts this phone. History stays readable. */
 async function signedOut() { stop(); set({ signedOutRemotely: true, net: 'offline' }); }
@@ -107,7 +108,7 @@ function connect() {
   };
   s.onerror = () => {};
 }
-export async function syncNow(): Promise<boolean> { try { await engine.sync(); await engine.transfers(); set({ net: 'online' }); return true; } catch { if (!state.signedOutRemotely) { set({ net: 'offline' }); if (active) { if (retry) clearTimeout(retry); retry = setTimeout(() => { if (ws) void syncNow(); else connect(); }, wait); wait = Math.min(wait * 2, 60_000); } } return false; } }
+export async function syncNow(): Promise<boolean> { let reached = false; try { await engine.sync(); reached = true; if (!state.signedOutRemotely) set({ net: 'online' }); await engine.transfers(); return true; } catch { if (!state.signedOutRemotely) { if (!reached) set({ net: 'offline' }); if (active) { if (retry) clearTimeout(retry); retry = setTimeout(() => { if (ws) void syncNow(); else connect(); }, wait); wait = Math.min(wait * 2, 60_000); } } return false; } }
 async function sweep() { if (!active) return; if (sweepTimer) clearTimeout(sweepTimer); const next = await engine.sweep().catch(() => null); sweepTimer = setTimeout(sweep, Math.max(500, Math.min(next ? next - Date.now() : 60_000, 60_000))); }
 /** Runs an engine action, then sends in the background. */
 export async function act<T>(f: () => Promise<T>): Promise<T> { const r = await f(); void syncNow(); return r; }

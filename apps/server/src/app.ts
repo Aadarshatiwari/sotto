@@ -182,6 +182,8 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
         // Same installation signing in again: keep the queue.
         deviceId = prev.id;
         await c.query('DELETE FROM sessions WHERE device_id = $1', [deviceId]);
+        // The upload below replaces these. Adding to them would reach the key limit after a few sign-ins.
+        await c.query('DELETE FROM prekeys WHERE device_id = $1', [deviceId]);
       } else {
         if (prev) { old = prev.id; await c.query('DELETE FROM devices WHERE id = $1', [prev.id]); }
         deviceId = (await c.query('INSERT INTO devices (account_id, registration_id, identity_key) VALUES ($1, $2, $3) RETURNING id', [acc.id, b.registrationId, buf(b.identityKey)])).rows[0].id;

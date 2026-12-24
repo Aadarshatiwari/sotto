@@ -20,10 +20,12 @@ writeFileSync('artifacts/gps.jpg', Buffer.concat([j.subarray(0, 2), Buffer.from(
 if (!/latitude: 27/.test(execFileSync('sips', ['-g', 'all', 'artifacts/gps.jpg'], { encoding: 'utf8' })) && !execFileSync('mdls', ['-name', 'kMDItemLatitude', 'artifacts/gps.jpg'], { encoding: 'utf8' }).includes('27')) console.log('note: macOS did not index the GPS tag; relying on the marker');
 
 for (const d of [a, b]) { d.sh('rm -rf /sdcard/Pictures/* /sdcard/Movies/* /sdcard/DCIM/*'); d.kill(); d.launch(); await d.tap(/^(ana|ben)_\w+\./, 40_000); }
+// New names each run, like a camera: Android's photo picker cuts a file short if an older one had the same path.
+const photo = `/sdcard/Pictures/p${Date.now()}.jpg`, clip = `/sdcard/Movies/v${Date.now()}.mp4`;
 const scan = (f: string) => a.sh(`content call --uri content://media --method scan_file --arg ${f} >/dev/null 2>&1 || am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://${f} >/dev/null`);
 const attach = async (kind: RegExp) => { await a.tap('Attach'); await a.tap(/^Photo or video/); await a.tap(kind, 30_000); await sleep(800); const done = a.find(/^(Done|Add.*|Add \(1\))$/); if (done) await a.tap(done.text || done.desc); };
 
-a.adb('push', 'artifacts/gps.jpg', '/sdcard/Pictures/gps.jpg'); scan('/sdcard/Pictures/gps.jpg'); await sleep(1500);
+a.adb('push', 'artifacts/gps.jpg', photo); scan(photo); await sleep(1500);
 await attach(/^Photo taken|^Photo,|Photo.*\d/); await b.see(/^Photo\. Open/, 60_000); ok('photo arrives'); await sleep(1000); b.shot('photo-chat');
 await until('server copy deleted', () => objects() === 0); ok('server copy is gone after delivery');
 b.net(false); b.kill(); b.launch(); await b.see(/You’re offline/, 40_000); await b.tap(/^(ana|ben)_\w+\./); await b.tap(/^Photo\. Open/); await b.see('Photo'); b.shot('photo-open'); ok('photo opens after a restart with no internet'); b.net(true);
@@ -33,7 +35,7 @@ if (got.length < 5000 || got.includes(mark)) throw new Error('metadata survived'
 { const gps = readFileSync('artifacts/gps.jpg'); if (!gps.includes(mark)) throw new Error('test photo had no metadata'); const i = got.indexOf('Exif\0\0'); if (i > 0 && got.subarray(i, i + 600).includes(Buffer.from([0x88, 0x25]))) throw new Error('GPS block survived'); } ok('received photo has no location or description');
 b.back();
 
-a.sh('screenrecord --time-limit 4 --size 720x1280 /sdcard/Movies/clip.mp4'); scan('/sdcard/Movies/clip.mp4'); await sleep(1500);
+a.sh(`screenrecord --time-limit 4 --size 720x1280 ${clip}`); scan(clip); await sleep(1500);
 await attach(/^Video taken|^Video,|Video.*\d/); await b.see(/^Video, \d+:\d\d\. Open/, 90_000); await until('video deleted', () => objects() === 0); await b.tap(/^Video, .*Open/); await sleep(2500); b.shot('video'); b.back(); ok('video is compressed, sent, received, and removed from the server');
 await a.tap('Record a voice note'); await sleep(800); if (a.find('While using the app')) await a.tap('While using the app'); await sleep(2500); await a.tap('Send voice note'); await b.see(/^Play voice note/, 60_000); await b.tap(/^Play voice note/); await sleep(800); ok('voice note arrives and plays');
 console.log(`${passed} media checks passed in ${((Date.now() - t0) / 1000).toFixed(0)}s`);

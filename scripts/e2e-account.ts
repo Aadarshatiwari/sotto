@@ -5,7 +5,7 @@ import { APP, Device, mailCode, sleep } from './device.ts';
 const a = new Device('emulator-5570', 'a'), b = new Device('emulator-5572', 'b'); const t0 = Date.now(); let passed = 0; const row = /^(ana|ben)_\w+\./;
 const ok = (what: string) => { passed++; console.log(`PASS ${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s  ${what}`); };
 const sql = (q: string) => execFileSync('docker', ['compose', '--env-file', 'infra/.env', '-f', 'infra/compose.yaml', 'exec', '-T', 'postgres', 'psql', '-U', 'sotto', '-Atc', q], { encoding: 'utf8' }).trim();
-const say = async (d: Device, x: string) => { await d.type('message', x); await d.tap('Send'); };
+const say = async (d: Device, x: string) => { await d.type('message', x); await d.tap('Send'); await d.see(new RegExp(`You: ${x}`)); };
 a.kill(); a.launch(); await a.tap(row, 40_000); await a.see(/^(Photo|Video)/); await sleep(2500);
 a.adb('root'); await sleep(1500); { const c = a.raw('exec-out', `tar -c -C /data/data/${APP} . 2>/dev/null`); for (const m of ['JFIF', 'ftypmp42', 'ftypisom', 'WEBPVP8']) { const i = c.indexOf(m); if (i >= 0) throw new Error('readable media while in use: ' + c.subarray(Math.max(0, i - 600), i).toString('latin1').replace(/[^\x20-\x7e]+/g, ' ').slice(-200)); } } ok('no readable media on disk while photos are on screen');
 await sleep(3000); b.adb('root'); await sleep(2000); b.adb('wait-for-device'); b.kill(); b.launch(); await b.see(/^(ana|ben)_\w+\./, 40_000); await sleep(1000);
@@ -19,7 +19,7 @@ await b.hold(new RegExp(`They: q${n}`)); await b.tap(/^Reply/); await say(b, `r$
 await a.tap(/^Details for/); await a.tap(/^Disappearing messages/); await a.tap(/^1 HOUR$/i); await sleep(500); a.back(); await b.see(/They set messages to disappear after 1 hour/); ok('timer setting reaches the other phone');
 
 // Ben gets a new phone: same email, new keys.
-const [an, bn] = sql("SELECT username FROM accounts ORDER BY created_at DESC LIMIT 2").split('\n').sort() as [string, string]; b.sh(`pm clear ${APP}`); b.sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`); b.launch(); const t = Date.now() - 2000;
+const [an, bn] = sql("SELECT username FROM accounts ORDER BY created_at DESC LIMIT 2").split('\n').sort() as [string, string]; await b.reset(); const t = Date.now() - 2000;
 await b.see('email', 40_000); await b.type('email', `${bn}@example.test`); await b.tap('Send code'); await b.see('code'); await b.type('code', await mailCode(`${bn}@example.test`, t)); await b.tap('Continue'); await b.see(/^Welcome back/); await b.tap('Use this phone'); await b.see(new RegExp(`^${an}\\.`), 40_000); ok('same account signs in on a new phone');
 await say(a, `held${n}`); await a.see(/security key changed\. Sending is paused/, 30_000); await sleep(1500); if (Number(sql(`SELECT count(*) FROM envelopes e JOIN devices d ON d.id = e.recipient_device JOIN accounts x ON x.id = d.account_id WHERE x.username = '${bn}'`)) !== 0) throw new Error('sent despite the changed key'); a.shot('keychange'); ok('changed key is flagged and nothing is sent');
 await a.tap('Review'); await a.see(/security key changed\. Usually/); a.sh('input swipe 500 1900 500 500 200'); await a.tap('Continue without checking'); await a.tap(/^CONTINUE$/i); await b.tap(new RegExp(`^${an}\\.`)); await b.see(new RegExp(`They: held${n}`), 40_000); ok('after review the message is delivered to the new phone');

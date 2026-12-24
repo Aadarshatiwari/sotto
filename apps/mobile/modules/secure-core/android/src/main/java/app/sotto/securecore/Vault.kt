@@ -206,8 +206,10 @@ class Vault(private val dir: File, private val alias: String) : SignalProtocolSt
   // ---- Peer identities ----
   fun peer(peer: String): PeerIdentity = db.rawQuery("SELECT verified, changed FROM peer_identity WHERE peer = ?", peer)
     .use { if (it.moveToFirst()) PeerIdentity(true, it.getInt(0) == 1, it.getInt(1) == 1) else PeerIdentity(false, false, false) }
-  fun acceptIdentity(peer: String) = db.execSQL("UPDATE peer_identity SET changed = 0 WHERE peer = ?", arrayOf(peer))
-  fun setVerified(peer: String, v: Boolean) = db.execSQL("UPDATE peer_identity SET verified = ?, changed = CASE WHEN ? THEN 0 ELSE changed END WHERE peer = ?", arrayOf<Any>(if (v) 1 else 0, if (v) 1 else 0, peer))
+  /** [shown] is the safety number the person saw. If the key changed again since then, nothing is approved. */
+  fun acceptIdentity(peer: String, shown: String) = tx { stillShown(peer, shown); db.execSQL("UPDATE peer_identity SET changed = 0 WHERE peer = ?", arrayOf(peer)) }
+  private fun stillShown(peer: String, shown: String) { if (safetyNumber(peer).digits != shown) throw IdentityChangedException() }
+  fun setVerified(peer: String, v: Boolean, shown: String) = tx { stillShown(peer, shown); db.execSQL("UPDATE peer_identity SET verified = ?, changed = CASE WHEN ? THEN 0 ELSE changed END WHERE peer = ?", arrayOf<Any>(if (v) 1 else 0, if (v) 1 else 0, peer)) }
   private fun fingerprint(peer: String) = NumericFingerprintGenerator(5200).createFor(2, local().name.toByteArray(), identityKeyPair.publicKey, peer.toByteArray(), getIdentity(addr(peer)) ?: throw NoSessionYetException())
   fun safetyNumber(peer: String): SafetyNumber = fingerprint(peer).let { SafetyNumber(it.displayableFingerprint.displayText, it.scannableFingerprint.serialized) }
   fun matchesQr(peer: String, scanned: ByteArray): Boolean = try { fingerprint(peer).scannableFingerprint.compareTo(scanned) } catch (e: NoSessionYetException) { throw e } catch (_: Exception) { false }

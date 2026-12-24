@@ -32,18 +32,25 @@ object Transfer {
     if (part.length() < expected) {
       val c = open(url)
       try {
-        val have = part.length()
-        if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
-        val append = when (c.responseCode) { 200 -> false; 206 -> true; else -> throw TransferException() }
-        var total = if (append) have else 0L
-        java.io.FileOutputStream(part, append).use { o ->
-          val b = ByteArray(64 * 1024)
-          c.inputStream.use { i -> while (true) { val n = i.read(b); if (n < 0) break; total += n; if (total > expected) { part.delete(); throw TransferException() }; o.write(b, 0, n) } }
-          o.fd.sync()
-        }
+        if (part.length() > 0) c.setRequestProperty("Range", "bytes=${part.length()}-")
+        receive(c.responseCode, c.contentLengthLong, { c.inputStream }, part, expected)
       } finally { c.disconnect() }
     }
     if (part.length() != expected || !part.renameTo(dst)) throw TransferException()
   }
-  private inline fun <T> net(f: () -> T): T = try { f() } catch (e: TransferException) { throw e } catch (e: IOException) { throw TransferException() }
+  /**
+   * Saves a response into [part]. The expected size comes from the sender, who may be lying: a real mismatch is permanent
+   * and must not look like a network problem, or it would be fetched again forever.
+   */
+  internal fun receive(status: Int, length: Long, body: () -> java.io.InputStream, part: File, expected: Long) {
+    val append = when (status) { 200 -> false; 206 -> true; 416 -> { part.delete(); throw TamperedFileException() }; else -> throw TransferException() }
+    var total = if (append) part.length() else 0L
+    if (length >= 0 && total + length != expected) { part.delete(); throw TamperedFileException() }
+    java.io.FileOutputStream(part, append).use { o ->
+      val b = ByteArray(64 * 1024)
+      body().use { i -> while (true) { val n = i.read(b); if (n < 0) break; total += n; if (total > expected) { part.delete(); throw TamperedFileException() }; o.write(b, 0, n) } }
+      o.fd.sync()
+    }
+  }
+  private inline fun <T> net(f: () -> T): T = try { f() } catch (e: TransferException) { throw e } catch (e: TamperedFileException) { throw e } catch (e: IOException) { throw TransferException() }
 }

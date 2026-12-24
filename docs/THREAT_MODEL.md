@@ -1,4 +1,4 @@
-# [APP NAME]: threat model
+# Sotto: threat model
 
 Status: built (24 December 2026). [STATUS.md](STATUS.md) says which claims were tested and how. The app must have an independent security audit before public release.
 
@@ -80,7 +80,7 @@ these deletions, so their retention must be short (proposed: 7 days) and disclos
 
 ## 5. Security rules
 
-These will be copied into `CLAUDE.md` and checked in review.
+These are also in `CLAUDE.md`.
 
 1. Never write our own cryptography or protocol. Use only libsignal, libsodium and SQLCipher.
 2. No plaintext fallback. If encryption fails, the message is not sent.
@@ -93,7 +93,7 @@ These will be copied into `CLAUDE.md` and checked in review.
 9. No secrets in Git. No sensitive data in logs. Production requires TLS.
 10. Pin dependencies; review and re-test every libsignal, libsodium and SQLCipher update.
 
-## 6. How claims will be tested
+## 6. How claims are tested
 
 | Claim | Test | Milestone |
 |---|---|---|

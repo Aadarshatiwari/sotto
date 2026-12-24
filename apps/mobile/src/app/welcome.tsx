@@ -1,27 +1,4 @@
-import { useState } from 'react';
-import { KeyboardAvoidingView, View } from 'react-native';
-import { username as usernameRule } from '@sotto/protocol';
-import { HttpError } from '../core/api.ts';
-import { api, finishSignUp } from '../lib/app.ts';
-import { Button, Field, Notice, Screen, T, useTheme } from '../ui/kit.tsx';
+import { Screen } from '../ui/kit.tsx';
+import { SignIn } from '../ui/SignIn.tsx';
 
-const why = (e: unknown) => { const c = e instanceof HttpError ? e.code : ''; return ({ invalid_code: 'That code is wrong or has expired.', rate_limited: 'Too many tries. Wait a while and try again.', username_taken: 'That username is taken.', setup_expired: 'That took too long. Start again.', bad_request: 'Check what you typed.' } as Record<string, string>)[c] ?? 'Couldn’t reach Sotto. Check your connection and try again.'; };
-export default function Welcome() {
-  const t = useTheme(); const [step, setStep] = useState<'email' | 'code' | 'name' | 'move'>('email');
-  const [email, setEmail] = useState(''), [code, setCode] = useState(''), [name, setName] = useState(''), [token, setToken] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
-  const run = (f: () => Promise<void>) => async () => { setBusy(true); setError(null); try { await f(); } catch (e) { setError(why(e)); if (e instanceof HttpError && e.code === 'setup_expired') setStep('email'); } finally { setBusy(false); } };
-  const send = run(async () => { await api.startEmail(email.trim()); setCode(''); setStep('code'); });
-  const verify = run(async () => { const r = await api.verifyEmail(email.trim(), code); setToken(r.setupToken); if (r.username) { setName(r.username); setStep('move'); } else setStep('name'); });
-  const lost = <Notice>Your messages live only on this phone. If you lose it, or erase the app, your chat history is gone. Nobody can restore it, including us.</Notice>;
-  return <Screen scroll><KeyboardAvoidingView behavior="padding" style={{ gap: 18, paddingTop: 36 }}>
-    <View style={{ gap: 6 }}><T size={40} bold accessibilityRole="header">Sotto</T><T size={18} color={t.calm}>Say it quietly.</T></View>
-    {step === 'email' && <><T dim>Private messages, encrypted on your phone. We’ll email you a code to sign in.</T>
-      <Field label="Email address" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" autoCorrect={false} onSubmitEditing={send} error={error} testID="email" /><Button title="Send code" onPress={send} busy={busy} disabled={!/^\S+@\S+\.\S+$/.test(email.trim())} /></>}
-    {step === 'code' && <><T dim>Enter the 6-digit code sent to {email.trim()}.</T>
-      <Field label="Code" value={code} onChangeText={(x) => setCode(x.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" error={error} testID="code" /><Button title="Continue" onPress={verify} busy={busy} disabled={code.length !== 6} /><Button title="Use a different email" kind="quiet" onPress={() => { setStep('email'); setError(null); }} /></>}
-    {step === 'name' && <><T dim>Choose a username. People use it to find you.</T>
-      <Field label="Username" value={name} onChangeText={(x) => setName(x.toLowerCase())} autoCapitalize="none" autoCorrect={false} maxLength={24} error={error ?? (name && !usernameRule.safeParse(name).success ? '3 to 24 letters, numbers or _, starting with a letter.' : null)} testID="username" />{lost}
-      <Button title="Create account" onPress={run(() => finishSignUp(token, name))} busy={busy} disabled={!usernameRule.safeParse(name).success} /></>}
-    {step === 'move' && <><T size={20} bold>Welcome back, {name}</T><T dim>Using this phone signs out your old one. Your history does not move over, and your contacts will see that your security key changed.</T>{lost}{!!error && <T color={t.danger}>{error}</T>}<Button title="Use this phone" onPress={run(() => finishSignUp(token))} busy={busy} /></>}
-  </KeyboardAvoidingView></Screen>;
-}
+export default function Welcome() { return <Screen scroll><SignIn /></Screen>; }

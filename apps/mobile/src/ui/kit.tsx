@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, type TextInputProps, type TextProps, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text as RNText, TextInput, type TextInputProps, type TextProps, View, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApp, useThemeChoice } from './state.ts';
 
@@ -40,10 +40,11 @@ export function Field({ label, error, ...p }: TextInputProps & { label: string; 
     <TextInput accessibilityLabel={label} placeholderTextColor={t.dim} cursorColor={t.accent} {...p} style={[s.input, { color: t.text, backgroundColor: t.raised, borderColor: error ? t.danger : t.line }]} />
     {!!error && <T size={14} color={t.danger} accessibilityLiveRegion="polite">{error}</T>}</View>;
 }
-export function Row({ icon, title, note, onPress, danger, right }: { icon?: Icon; title: string; note?: string; onPress?: () => void; danger?: boolean; right?: ReactNode }) {
+export function Row({ icon, title, note, onPress, danger, right, on }: { icon?: Icon; title: string; note?: string; onPress?: () => void; danger?: boolean; right?: ReactNode; /** Makes the whole row a switch. */ on?: boolean }) {
   const t = useTheme();
-  return <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={note ? `${title}. ${note}` : title} disabled={!onPress} onPress={onPress} android_ripple={{ color: t.line }} style={[s.row, { backgroundColor: t.raised, borderColor: t.line }]}>
-    {icon && <Ionicons name={icon} size={22} color={danger ? t.danger : t.calm} />}<View style={{ flex: 1 }}><T color={danger ? t.danger : undefined}>{title}</T>{!!note && <T size={14} dim>{note}</T>}</View>{right}</Pressable>;
+  return <Pressable accessibilityRole={on !== undefined ? 'switch' : onPress ? 'button' : undefined} accessibilityState={on !== undefined ? { checked: on } : undefined} accessibilityLabel={note ? `${title}. ${note}` : title} disabled={!onPress} onPress={onPress} android_ripple={{ color: t.line }} style={[s.row, { backgroundColor: t.raised, borderColor: t.line }]}>
+    {icon && <Ionicons name={icon} size={22} color={danger ? t.danger : t.calm} />}<View style={{ flex: 1 }}><T color={danger ? t.danger : undefined}>{title}</T>{!!note && <T size={14} dim>{note}</T>}</View>{right}
+    {on !== undefined && <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden><Switch value={on} trackColor={{ true: t.accent, false: t.line }} /></View>}</Pressable>;
 }
 /** A colour and initial derived from the name, so chats are easy to tell apart. */
 export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
@@ -60,7 +61,7 @@ export function Notice({ children, tone = 'warn', onPress, action }: { children:
 export function NetBanner() {
   const { net, signedOutRemotely } = useApp(); const [late, setLate] = useState(false);
   useEffect(() => { if (net !== 'offline') { setLate(false); return; } const x = setTimeout(() => setLate(true), 1200); return () => clearTimeout(x); }, [net]);
-  if (signedOutRemotely) return <Notice>This phone was signed out. You can read your history but not send or receive. To use Sotto here again, erase this phone in Settings and sign in.</Notice>;
+  if (signedOutRemotely) return <Notice action="Sign in again" onPress={() => router.push('/signin')}>This phone was signed out. You can read your history but not send or receive.</Notice>;
   return late ? <Notice tone="plain">You’re offline. Messages will be sent when you reconnect.</Notice> : null;
 }
 export const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`);

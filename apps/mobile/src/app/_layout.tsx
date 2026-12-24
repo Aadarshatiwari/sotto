@@ -14,11 +14,11 @@ import { Button, Empty, Loading, Screen, useTheme } from '../ui/kit.tsx';
 import { useLock, usePrefsLoaded } from '../ui/state.ts';
 
 export default function Layout() {
-  const { phase } = useApp(); const t = useTheme(); const prefs = usePrefsLoaded(); const lock = useLock();
+  const { phase, me } = useApp(); const t = useTheme(); const prefs = usePrefsLoaded(); const lock = useLock();
   const [open, setOpen] = useState(false); const left = useRef(0);
   useEffect(() => { void boot(); }, []);
   useEffect(() => { void SystemUI.setBackgroundColorAsync(t.bg); }, [t]);
-  useEffect(() => { if (phase === 'ready') { void enablePush(); void clearNotifications(); } }, [phase]);
+  useEffect(() => { if (phase === 'ready') { void enablePush(); void clearNotifications(); } }, [phase, me?.session]);
   useEffect(() => { void core.hideInRecents(lock); }, [lock]);
   useEffect(() => { const s = AppState.addEventListener('change', (x) => {
     if (x === 'background') left.current = Date.now();
@@ -31,7 +31,7 @@ export default function Layout() {
       : phase === 'ready' && lock && !open ? <Locked onOpen={() => setOpen(true)} />
       : <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, animation: 'slide_from_right' }}>
           <Stack.Protected guard={phase === 'ready'}>{/* Every private screen must be listed: a route that is not listed here is reachable while signed out. */}
-            <Stack.Screen name="index" />{['add', 'settings', 'storage', 'chat/[peer]', 'contact/[peer]', 'verify/[peer]'].map((n) => <Stack.Screen key={n} name={n} />)}<Stack.Screen name="photo/[id]" options={{ animation: 'fade' }} /></Stack.Protected>
+            <Stack.Screen name="index" />{['add', 'signin', 'settings', 'storage', 'chat/[peer]', 'contact/[peer]', 'verify/[peer]'].map((n) => <Stack.Screen key={n} name={n} />)}<Stack.Screen name="photo/[id]" options={{ animation: 'fade' }} /></Stack.Protected>
           <Stack.Protected guard={phase === 'signedOut'}><Stack.Screen name="welcome" /></Stack.Protected>
         </Stack>}
   </SafeAreaProvider></GestureHandlerRootView>;

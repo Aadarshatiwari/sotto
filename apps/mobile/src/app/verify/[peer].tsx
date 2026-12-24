@@ -14,8 +14,10 @@ export default function Verify() {
   const v = useQuery(async () => { const p = await core.peer(peer); return { ...p, number: p.known ? await core.safetyNumber(peer) : null }; }, [peer, n], peer);
   if (!v || !chat) return <Screen title="Safety number"><Loading /></Screen>;
   if (!v.number) return <Screen title="Safety number"><Empty icon="shield-outline" title="Not ready yet" note="Send or receive a message first." /></Screen>;
-  const mark = async (ok: boolean) => { await core.setVerified(peer, ok); if (ok) await act(() => engine.acceptKey(peer)); bump(n + 1); };
-  const scanned = async (data: string) => { setScan(false); if (await core.matchesQr(peer, data)) { await mark(true); Alert.alert('Verified', `You’re talking to the real ${chat.username}.`); } else Alert.alert('These don’t match', 'Make sure you scanned the right phone. If you did, someone may be intercepting your messages. Don’t send anything sensitive.'); };
+  const shown = v.number.digits;
+  const approve = async (f: () => Promise<unknown>) => { try { await f(); return true; } catch { Alert.alert('The key just changed again', 'Nothing was approved. Compare the new number before you continue.'); return false; } finally { bump(n + 1); } };
+  const mark = (ok: boolean) => approve(async () => { await core.setVerified(peer, ok, shown); if (ok) await act(() => engine.acceptKey(peer, shown)); });
+  const scanned = async (data: string) => { setScan(false); if (await core.matchesQr(peer, data)) { if (await mark(true)) Alert.alert('Verified', `You’re talking to the real ${chat.username}.`); } else Alert.alert('These don’t match', 'Make sure you scanned the right phone. If you did, someone may be intercepting your messages. Don’t send anything sensitive.'); };
   if (scan) return <Screen title="Scan their code"><CameraView style={{ flex: 1 }} barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={(r) => void scanned(r.data)} /></Screen>;
   const g = v.number.digits.match(/.{5}/g)!;
   return <Screen title="Safety number" scroll>
@@ -26,6 +28,6 @@ export default function Verify() {
     {v.verified && <T bold color={t.calm} style={{ textAlign: 'center' }}>Verified</T>}
     <Button title="Scan their code" onPress={async () => { if (perm?.granted || (await ask()).granted) setScan(true); else Alert.alert('Camera is off', 'Allow camera access in system settings, or compare the numbers instead.'); }} />
     {v.verified ? <Button kind="quiet" title="Remove verified mark" onPress={() => void mark(false)} /> : <Button kind="quiet" title="The numbers match" onPress={() => void mark(true)} />}
-    {v.changed && <Button kind="danger" title="Continue without checking" onPress={() => Alert.alert('Continue without checking?', 'If someone is intercepting this chat, they could read your new messages.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Continue', style: 'destructive', onPress: () => void act(() => engine.acceptKey(peer)).then(() => bump(n + 1)) }])} />}
+    {v.changed && <Button kind="danger" title="Continue without checking" onPress={() => Alert.alert('Continue without checking?', 'If someone is intercepting this chat, they could read your new messages.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Continue', style: 'destructive', onPress: () => void approve(() => act(() => engine.acceptKey(peer, shown))) }])} />}
   </Screen>;
 }

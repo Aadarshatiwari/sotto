@@ -41,7 +41,7 @@ test('a changed key pauses sending until accepted', async () => {
   const { s, a, b } = await pair(); await a.engine.sendText(b.id, '1'); await a.sync();
   s.device.set(b.id, randomUUID()); a.changedKey.add(b.id); await a.engine.sendText(b.id, '2'); await a.sync(); await a.sync();
   expect((await a.msgs()).map((m) => m.state)).toEqual(['sent', 'queued']); expect(await a.msgs('key_changed')).toHaveLength(1);
-  await a.engine.acceptKey(b.id); await a.sync(); expect((await a.msgs())[1]!.state).toBe('sent');
+  await a.engine.acceptKey(b.id, ''); await a.sync(); expect((await a.msgs())[1]!.state).toBe('sent');
 });
 test('an unreadable message is requested again and replaced', async () => {
   const { a, b } = await pair(); await a.engine.sendText(b.id, 'garbled'); await a.sync();
@@ -102,6 +102,19 @@ test('an interrupted upload resumes at the missing part', async () => {
   a.uploads = []; a.disk.set('y.enc', body); await a.engine.sendFile(b.id, { ...file(body), file: 'y.enc' }); let n = 0;
   const real = (a.engine as any).d.crypto.uploadPart; (a.engine as any).d.crypto.uploadPart = async (...x: unknown[]) => { if (n++ === 1) throw Object.assign(new Error(), { code: 'ERR_NETWORK' }); return real(...x); };
   await expect(a.engine.transfers()).rejects.toThrow(); await a.engine.transfers(); expect(a.uploads).toEqual([1, 2, 3]); expect(s.media.size).toBe(2);
+});
+test('a contact who accepts and writes between our two requests loses nothing', async () => {
+  const { a, b } = await pair(); b.contacts = [{ ...b.contacts[0]!, state: 'outgoing' }]; await b.sync();
+  await a.engine.sendText(b.id, 'hello!'); await a.sync(); const api = (b.engine as any).d.api; const real = api.messages;
+  api.messages = async () => { b.contacts = [{ ...b.contacts[0]!, state: 'accepted' }]; return real(); }; // accepted after the contact refresh
+  await b.sync(); expect((await b.msgs()).map((m) => m.text)).toEqual(['hello!']);
+});
+test('one bad file does not block the others', async () => {
+  const { a, b } = await pair(); for (const n of ['1', '2', '3']) { a.disk.set(n, 'data' + n); await a.engine.sendFile(b.id, { ...file('data' + n), file: n }); } await a.sync(); await a.sync();
+  const c = (b.engine as any).d.crypto; const real = c.download; let n = 0; c.download = async (...x: unknown[]) => { n++; if (n === 1) throw Object.assign(new Error(), { code: 'ERR_NETWORK' }); if (n === 2) throw Object.assign(new Error(), { code: 'ERR_TAMPERED' }); return real(...x); };
+  await b.engine.sync(); await b.engine.transfers().catch(() => {});
+  expect((await b.db.all<{ state: string }>('SELECT state FROM attachments ORDER BY rowid')).map((x) => x.state)).toEqual(['remote', 'tampered', 'done']);
+  await b.engine.transfers(); expect((await b.db.all<{ state: string }>('SELECT state FROM attachments ORDER BY rowid')).map((x) => x.state)).toEqual(['done', 'tampered', 'done']);
 });
 test('low storage stops a download without losing the file', async () => {
   const { s, a, b } = await pair(); a.disk.set('x.enc', 'cipherdata'); const id = await a.engine.sendFile(b.id, file('cipherdata')); await a.sync(); await a.sync();

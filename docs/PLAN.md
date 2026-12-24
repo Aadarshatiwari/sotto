@@ -1,4 +1,4 @@
-# [APP NAME]: architecture and build plan
+# Sotto: architecture and build plan
 
 Status: **approved and built** (24 December 2026). [STATUS.md](STATUS.md) records what was verified. Changes made while building are listed in section 12.
 Read with [THREAT_MODEL.md](THREAT_MODEL.md). Facts marked **[verified]** were checked on this machine or

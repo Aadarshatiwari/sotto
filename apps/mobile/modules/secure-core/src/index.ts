@@ -22,8 +22,8 @@ export interface SecureCore {
   decrypt(envId: string, peer: string, device: string, type: number, ciphertext: string): Promise<Decrypted>;
   received(envId: string): Promise<void>;
   peer(peer: string): Promise<{ known: boolean; verified: boolean; changed: boolean }>;
-  acceptIdentity(peer: string): Promise<void>;
-  setVerified(peer: string, v: boolean): Promise<void>;
+  acceptIdentity(peer: string, shownDigits: string): Promise<void>;
+  setVerified(peer: string, v: boolean, shownDigits: string): Promise<void>;
   safetyNumber(peer: string): Promise<{ digits: string; qr: string }>;
   matchesQr(peer: string, qr: string): Promise<boolean>;
   encryptFile(src: string, dst: string): Promise<EncryptedFile>;

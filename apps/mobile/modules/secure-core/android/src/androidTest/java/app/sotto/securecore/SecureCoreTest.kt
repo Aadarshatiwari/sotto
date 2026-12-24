@@ -71,14 +71,18 @@ class SecureCoreTest {
     assertFalse(x.body.contentEquals(a.encrypt("b", "same", "t".toByteArray()).body))
   }
   @Test fun changedKeyBlocksSendingUntilAccepted() {
-    b.dec("a", a.enc("b", "x")); a.setVerified("b", true)
+    b.dec("a", a.enc("b", "x")); a.setVerified("b", true, a.safetyNumber("b").digits); val seen = a.safetyNumber("b").digits
     val b2 = fresh("b2", "b")
     try {
       assertThrows(IdentityChangedException::class.java) { connect(a, b2, "b") }
       assertTrue(a.peer("b").changed); assertFalse(a.peer("b").verified)
       assertThrows(IdentityChangedException::class.java) { a.enc("b", "no") }
       assertThrows(IdentityChangedException::class.java) { connect(a, b2, "b") }
-      a.acceptIdentity("b"); connect(a, b2, "b")
+      // Approving the number that was on screen before the change must not approve the new key.
+      assertThrows(IdentityChangedException::class.java) { a.acceptIdentity("b", seen) }
+      assertThrows(IdentityChangedException::class.java) { a.setVerified("b", true, seen) }
+      assertTrue(a.peer("b").changed)
+      a.acceptIdentity("b", a.safetyNumber("b").digits); connect(a, b2, "b")
       assertEquals("yes", b2.dec("a", a.enc("b", "yes")))
     } finally { b2.close() }
   }
@@ -160,6 +164,14 @@ class SecureCoreTest {
     var seen = 0L
     FileCrypto.decrypt(f, e.key, object : java.io.OutputStream() { override fun write(b: Int) {} ; override fun write(b: ByteArray, o: Int, l: Int) { seen += l; if (seen % (8 shl 20) == 0L) { rt.gc(); peak = maxOf(peak, rt.totalMemory() - rt.freeMemory()) } } })
     assertEquals(total, seen); assertTrue("grew ${(peak - before) shr 20} MB", peak - before < 20L shl 20)
+  }
+  @Test fun downloadsResumeAndWrongSizesFailForGood() {
+    val part = File(root, "d.part"); val data = ByteArray(100_000) { it.toByte() }
+    Transfer.receive(200, 100_000, { ByteArrayInputStream(data) }, part, 100_000); assertArrayEquals(data, part.readBytes())
+    part.writeBytes(data.copyOf(40_000)); Transfer.receive(206, 60_000, { ByteArrayInputStream(data.copyOfRange(40_000, 100_000)) }, part, 100_000); assertArrayEquals(data, part.readBytes())
+    part.delete(); assertThrows(TamperedFileException::class.java) { Transfer.receive(200, 100_000, { throw AssertionError("must not read") }, part, 50) }
+    assertThrows(TamperedFileException::class.java) { Transfer.receive(200, -1, { ByteArrayInputStream(data) }, part, 50) }; assertFalse(part.exists())
+    assertThrows(TransferException::class.java) { Transfer.receive(503, 0, { ByteArrayInputStream(data) }, part, 50) }
   }
   @Test fun eachFileGetsItsOwnKey() {
     val x = FileCrypto.encrypt(ByteArrayInputStream(ByteArray(10)), File(root, "1")); val y = FileCrypto.encrypt(ByteArrayInputStream(ByteArray(10)), File(root, "2"))
