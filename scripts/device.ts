@@ -31,6 +31,8 @@ export class Device {
   /** Waits until the target stops moving, or a banner sliding in would shift it from under the tap. */
   async still(want: string | RegExp, ms?: number): Promise<Node> { let n = await this.see(want, ms); for (let i = 0; i < 8; i++) { const m = await this.see(want, ms); if (m.x === n.x && m.y === n.y) return m; n = m; } return n; }
   async tap(want: string | RegExp, ms?: number) { const n = await this.still(want, ms); this.sh(`input tap ${n.x} ${n.y}`); await sleep(350); }
+  /** Records for a moment and sends. The screen redraws all the time while recording, so it can't be read then: send sits where the microphone was. */
+  async voice(ms = 2500, during?: () => void) { const n = await this.still('Record a voice note'); this.sh(`input tap ${n.x} ${n.y}`); await sleep(1500); if (this.sh('dumpsys activity activities | grep -m1 ResumedActivity').includes('permission')) await this.tap('While using the app'); await sleep(ms); during?.(); this.sh(`input tap ${n.x} ${n.y}`); await sleep(400); }
   async hold(want: string | RegExp) { const n = await this.still(want); this.sh(`input swipe ${n.x} ${n.y} ${n.x} ${n.y} 700`); await sleep(400); }
   async type(field: string, text: string) { await this.tap(field); this.sh(`input text '${text.replace(/ /g, '%s')}'`); await sleep(300); }
   back() { this.sh('input keyevent 4'); }

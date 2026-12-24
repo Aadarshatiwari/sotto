@@ -4,6 +4,9 @@ const apiUrl = process.env.SOTTO_API_URL ?? 'http://10.0.2.2:58080';
 const allowHttp = process.env.SOTTO_ALLOW_HTTP === '1';
 if (process.env.SOTTO_RELEASE === '1' && (!apiUrl.startsWith('https://') || allowHttp)) throw new Error('Release builds need an https SOTTO_API_URL');
 
+const FONT: [string, number][] = [['400Regular', 400], ['500Medium', 500], ['600SemiBold', 600], ['700Bold', 700]];
+const font = (n: string) => `../../node_modules/@expo-google-fonts/figtree/${n}/Figtree_${n}.ttf`;
+
 const config: ExpoConfig = {
   name: 'Sotto', slug: 'sotto', scheme: 'sotto', version: '0.1.0',
   orientation: 'portrait', userInterfaceStyle: 'automatic', icon: './assets/icon.png', backgroundColor: '#0E1116',
@@ -23,6 +26,8 @@ const config: ExpoConfig = {
       packagingOptions: { exclude: ['**/libsignal_jni_testing.so', '**/libsignal_jni*.dylib', '**/signal_jni*.dll'] },
     } }],
     ['expo-sqlite', { useSQLCipher: true }],
+    // Built into the app, so text never flashes in another typeface.
+    ['expo-font', { android: { fonts: [{ fontFamily: 'Figtree', fontDefinitions: FONT.map(([name, weight]) => ({ path: font(name), weight })) }] }, ios: { fonts: FONT.map(([name]) => font(name)) } }],
     ['expo-splash-screen', { image: './assets/icon-foreground.png', imageWidth: 220, backgroundColor: '#0E1116' }],
     ['expo-image-picker', { photosPermission: false, cameraPermission: 'Take a photo to send.' }],
     ['expo-camera', { cameraPermission: 'Scan a safety code.' }],

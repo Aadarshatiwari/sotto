@@ -79,4 +79,4 @@ export async function pair(): Promise<{ s: Server; a: Phone; b: Phone }> {
   a.contacts = [{ id: b.id, username: 'bob', state: 'accepted' }]; b.contacts = [{ id: a.id, username: 'alice', state: 'accepted' }];
   await a.sync(); await b.sync(); return { s, a, b };
 }
-export const file = (body: string) => ({ kind: 'photo' as const, key: 'A'.repeat(43) + '=', sha256: Buffer.from(body).toString('base64').slice(0, 44), cipher_size: body.length, size: body.length, mime: 'image/jpeg', name: null, width: 10, height: 10, duration_ms: null, thumb: null, file: 'x.enc' });
+export const file = (body: string) => ({ kind: 'photo' as const, key: 'A'.repeat(43) + '=', sha256: Buffer.from(body).toString('base64').slice(0, 44), cipher_size: body.length, size: body.length, mime: 'image/jpeg', name: null, width: 10, height: 10, duration_ms: null, thumb: null, wave: null, file: 'x.enc' });

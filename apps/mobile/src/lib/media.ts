@@ -20,7 +20,7 @@ async function seal(uri: string, rest: Pick<Ready, 'kind' | 'mime'> & Partial<Re
     if (size > MAX_FILE) throw new MediaError('Files can be up to 100 MB.');
     if (Paths.availableDiskSpace < size + 50 * 1024 * 1024) throw new MediaError('Not enough free storage on this phone.');
     const file = `${Crypto.randomUUID()}.enc`; const e = await core.encryptFile(uri, mediaFile(file).uri);
-    return { name: null, width: null, height: null, duration_ms: null, thumb: null, ...rest, file, key: e.key, sha256: e.sha256, cipher_size: e.cipherSize, size: e.size };
+    return { name: null, width: null, height: null, duration_ms: null, thumb: null, wave: null, ...rest, file, key: e.key, sha256: e.sha256, cipher_size: e.cipherSize, size: e.size };
   } finally { drop(uri); }
 }
 /** Drawing the picture again leaves EXIF, GPS and other metadata behind. */
@@ -38,7 +38,13 @@ export async function prepareVideo(uri: string): Promise<Ready> {
   const out = tmp('mp4');
   try { const v = await core.compressVideo(uri, out.uri); return await seal(out.uri, { kind: 'video', mime: 'video/mp4', width: v.width || null, height: v.height || null, duration_ms: v.durationMs, thumb: v.thumb }); } finally { drop(uri); drop(out.uri); }
 }
-export const prepareVoice = (uri: string, ms: number) => seal(uri, { kind: 'voice', mime: 'audio/mp4', duration_ms: ms });
+export const prepareVoice = (uri: string, ms: number, wave: string) => seal(uri, { kind: 'voice', mime: 'audio/mp4', duration_ms: ms, wave: wave || null });
+/** Turns loudness samples in decibels into at most 40 bars from 0 to 9. */
+export function bars(db: number[]): string {
+  const n = Math.min(40, db.length); let out = '';
+  for (let i = 0; i < n; i++) { const part = db.slice(Math.floor((i * db.length) / n), Math.floor(((i + 1) * db.length) / n)); out += Math.round(Math.min(1, Math.max(0, (Math.max(...part) + 50) / 45)) * 9); }
+  return out;
+}
 
 export async function pickPhotoOrVideo(): Promise<Ready | null> { return fromPicker(await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], exif: false, quality: 1 })); }
 export async function takePhoto(): Promise<Ready | null> {

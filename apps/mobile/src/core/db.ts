@@ -21,6 +21,7 @@ const MIGRATIONS = [
    CREATE INDEX jobs_state ON jobs (state, seq);
    CREATE TABLE file_trash (file TEXT PRIMARY KEY);
    CREATE TABLE settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);`,
+  `ALTER TABLE attachments ADD COLUMN wave TEXT;`,
 ];
 export async function migrate(db: Db, exec: (sql: string) => Promise<void>): Promise<void> {
   const v = (await db.get<{ user_version: number }>('PRAGMA user_version'))?.user_version ?? 0;
@@ -31,4 +32,4 @@ export type Chat = { peer: string; username: string; state: 'accepted' | 'incomi
 export type MsgState = 'queued' | 'sent' | 'delivered' | 'read' | 'failed' | 'expired' | 'received';
 export type Msg = { id: string; peer: string; mine: number; kind: 'msg' | 'deleted' | 'unreadable' | 'key_changed' | 'timer'; text: string; at: number; state: MsgState; reply_to: string | null; ttl: number; expires_at: number | null; read: number };
 export type AttState = 'queued' | 'uploading' | 'done' | 'remote' | 'failed' | 'tampered' | 'gone' | 'cleared';
-export type Att = { msg_id: string; peer: string; kind: 'photo' | 'video' | 'document' | 'voice'; media_id: string | null; key: string; sha256: string; cipher_size: number; size: number; mime: string; name: string | null; width: number | null; height: number | null; duration_ms: number | null; thumb: string | null; file: string | null; state: AttState; parts: string; acked: number };
+export type Att = { msg_id: string; peer: string; kind: 'photo' | 'video' | 'document' | 'voice'; media_id: string | null; key: string; sha256: string; cipher_size: number; size: number; mime: string; name: string | null; width: number | null; height: number | null; duration_ms: number | null; thumb: string | null; wave: string | null; file: string | null; state: AttState; parts: string; acked: number };

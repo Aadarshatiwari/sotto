@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { LIMITS } from '@sotto/protocol';
 import { expect, test } from 'vitest';
+import { migrate } from '../src/core/db.ts';
 import { file, pair, type Phone, type Server } from './world.ts';
 
 const inject = (s: Server, from: Phone, to: Phone, body: object | string, clientMsgId = randomUUID() as string) =>
@@ -90,6 +91,12 @@ test('a photo is uploaded, fetched, verified, then removed from the server', asy
   await a.sync(); await a.sync(); expect(s.media.size).toBe(1); await b.sync(); await b.engine.transfers();
   expect(await b.att()).toMatchObject({ state: 'done', acked: 1 }); expect([...b.disk.values()]).toEqual(['cipherdata']); expect(s.media.size).toBe(0);
   const id = (await b.msgs())[0]!.id; await a.engine.deleteForEveryone(id); await a.sync(); await b.sync(); expect(b.disk.size).toBe(0); expect(a.disk.size).toBe(0);
+});
+test('an older database is upgraded without losing messages, and a voice waveform arrives', async () => {
+  const { a, b } = await pair(); await a.engine.sendText(b.id, 'old'); await a.db.run('ALTER TABLE attachments DROP COLUMN wave'); await a.db.run('PRAGMA user_version = 1');
+  await migrate(a.db, async (q) => { await a.db.run(q); }); expect((await a.msgs())[0]!.text).toBe('old');
+  a.disk.set('x.enc', 'cipherdata'); await a.engine.sendFile(b.id, { ...file('cipherdata'), kind: 'voice', wave: '0599' }); await a.sync(); await a.sync(); await b.sync();
+  expect((await b.db.get<{ wave: string }>('SELECT wave FROM attachments'))!.wave).toBe('0599');
 });
 test('a tampered file is discarded and not acknowledged', async () => {
   const { s, a, b } = await pair(); a.disk.set('x.enc', 'cipherdata'); await a.engine.sendFile(b.id, file('cipherdata')); await a.sync(); await a.sync();

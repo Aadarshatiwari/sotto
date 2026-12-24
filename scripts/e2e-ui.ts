@@ -23,6 +23,6 @@ try {
   await b.tap('Unlock'); await pin(); await b.see(row, 20_000); await b.tap('Settings'); await b.tap(/^App lock/); await pin(); await b.see(/^App lock/); ok('unlock button works and the lock can be turned off');
 } finally { b.sh(`locksettings clear --old ${PIN}`); }
 
-b.kill(); b.launch(); await b.tap('Settings', 40_000); await b.tap(/^Appearance/); await b.see(/Light/); b.shot('light-settings'); b.back(); await b.see(row); b.shot('light-list'); await b.tap(row); await b.see('Attach'); await sleep(1200); b.shot('light-chat');
+b.kill(); b.launch(); await b.tap('Settings', 40_000); await b.tap('Light'); await sleep(500); b.shot('light-settings'); b.back(); await b.see(row); b.shot('light-list'); await b.tap(row); await b.see('Attach'); await sleep(1200); b.shot('light-chat');
 a.sh('settings put system font_scale 1.6'); try { a.kill(); a.launch(); await a.see(row, 40_000); a.shot('large-list'); await a.tap(row); await a.see('Attach'); await sleep(1200); a.shot('large-chat'); a.back(); await a.tap('Settings'); await sleep(800); a.shot('large-settings'); } finally { a.sh('settings put system font_scale 1.0'); }
 ok('light theme and large text pictures taken'); console.log(`${passed} interface checks passed in ${((Date.now() - t0) / 1000).toFixed(0)}s`);

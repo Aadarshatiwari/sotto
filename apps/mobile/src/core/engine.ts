@@ -35,8 +35,8 @@ export class Engine {
     const { db, uuid } = this.d; const id = uuid();
     await db.tx(async () => {
       await this.addMine(peer, id, text, await this.ttl(peer), replyTo);
-      await db.run(`INSERT INTO attachments (msg_id, peer, kind, key, sha256, cipher_size, size, mime, name, width, height, duration_ms, thumb, file, state) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'queued')`,
-        id, peer, a.kind, a.key, a.sha256, a.cipher_size, a.size, a.mime, a.name, a.width, a.height, a.duration_ms, a.thumb, a.file);
+      await db.run(`INSERT INTO attachments (msg_id, peer, kind, key, sha256, cipher_size, size, mime, name, width, height, duration_ms, thumb, wave, file, state) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'queued')`,
+        id, peer, a.kind, a.key, a.sha256, a.cipher_size, a.size, a.mime, a.name, a.width, a.height, a.duration_ms, a.thumb, a.wave, a.file);
     });
     this.d.changed(peer);
     return id;
@@ -268,7 +268,7 @@ export class Engine {
       }
       await api.completeMedia(id, parts);
       const m = await db.get<Msg>("SELECT * FROM messages WHERE id = ? AND kind = 'msg'", a.msg_id);
-      const at: Attachment = { mediaId: id, kind: a.kind, key: a.key, sha256: a.sha256, cipherSize: a.cipher_size, size: a.size, mime: a.mime, ...(a.name ? { name: a.name } : {}), ...(a.width ? { width: a.width } : {}), ...(a.height ? { height: a.height } : {}), ...(a.duration_ms ? { durationMs: a.duration_ms } : {}), ...(a.thumb ? { thumb: a.thumb } : {}) };
+      const at: Attachment = { mediaId: id, kind: a.kind, key: a.key, sha256: a.sha256, cipherSize: a.cipher_size, size: a.size, mime: a.mime, ...(a.name ? { name: a.name } : {}), ...(a.width ? { width: a.width } : {}), ...(a.height ? { height: a.height } : {}), ...(a.duration_ms ? { durationMs: a.duration_ms } : {}), ...(a.thumb ? { thumb: a.thumb } : {}), ...(a.wave ? { wave: a.wave } : {}) };
       await db.tx(async () => {
         await db.run("UPDATE attachments SET state = 'done', acked = 1 WHERE msg_id = ?", a.msg_id);
         if (m) await this.enqueue(a.peer, a.msg_id, { t: 'msg', text: m.text, attachment: at, ...(m.reply_to ? { replyTo: m.reply_to } : {}), ...(m.ttl ? { ttl: m.ttl } : {}) }, m.at);
@@ -331,8 +331,8 @@ export class Engine {
   }
   private enqueue(peer: string, id: string, c: Content, at: number) { return this.d.db.run('INSERT OR REPLACE INTO jobs (id, peer, content, at) VALUES (?,?,?,?)', id, peer, JSON.stringify(contentSchema.parse(c)), at); }
   private addRemote(peer: string, id: string, a: Attachment) {
-    return this.d.db.run("INSERT OR IGNORE INTO attachments (msg_id, peer, kind, media_id, key, sha256, cipher_size, size, mime, name, width, height, duration_ms, thumb, state) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'remote')",
-      id, peer, a.kind, a.mediaId, a.key, a.sha256, a.cipherSize, a.size, a.mime, a.name ?? null, a.width ?? null, a.height ?? null, a.durationMs ?? null, a.thumb ?? null);
+    return this.d.db.run("INSERT OR IGNORE INTO attachments (msg_id, peer, kind, media_id, key, sha256, cipher_size, size, mime, name, width, height, duration_ms, thumb, wave, state) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'remote')",
+      id, peer, a.kind, a.mediaId, a.key, a.sha256, a.cipherSize, a.size, a.mime, a.name ?? null, a.width ?? null, a.height ?? null, a.durationMs ?? null, a.thumb ?? null, a.wave ?? null);
   }
   private async setReaction(target: string, mine: 0 | 1, emoji: string) {
     if (emoji) await this.d.db.run('INSERT OR REPLACE INTO reactions (target, mine, emoji) VALUES (?,?,?)', target, mine, emoji);

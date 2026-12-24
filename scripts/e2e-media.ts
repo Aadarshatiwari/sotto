@@ -37,5 +37,6 @@ b.back();
 
 a.sh(`screenrecord --time-limit 4 --size 720x1280 ${clip}`); scan(clip); await sleep(1500);
 await attach(/^Video taken|^Video,|Video.*\d/); await b.see(/^Video, \d+:\d\d\. Open/, 90_000); await until('video deleted', () => objects() === 0); await b.tap(/^Video, .*Open/); await sleep(2500); b.shot('video'); b.back(); ok('video is compressed, sent, received, and removed from the server');
-await a.tap('Record a voice note'); await sleep(800); if (a.find('While using the app')) await a.tap('While using the app'); await sleep(2500); await a.tap('Send voice note'); await b.see(/^Play voice note/, 60_000); await b.tap(/^Play voice note/); await sleep(800); ok('voice note arrives and plays');
+await a.voice(); await b.see(/^Play voice note/, 60_000); await b.tap(/^Play voice note/); await sleep(700);
+{ const uid = /uid=?:?\s*(\d+)/.exec(b.sh(`pm list packages -U ${APP}`))?.[1]; if (!uid || !new RegExp(`u/pid:${uid}/.*state:started`).test(b.sh('dumpsys audio'))) throw new Error('voice note is not playing'); } ok('voice note arrives and plays');
 console.log(`${passed} media checks passed in ${((Date.now() - t0) / 1000).toFixed(0)}s`);

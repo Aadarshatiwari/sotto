@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import core from '../../modules/secure-core';
 import { boot, useApp } from '../lib/app.ts';
 import { clearNotifications, enablePush } from '../lib/push.ts';
+import { DialogHost } from '../ui/Dialog.tsx';
 import { Button, Empty, Loading, Screen, useTheme } from '../ui/kit.tsx';
 import { useLock, usePrefsLoaded } from '../ui/state.ts';
 
@@ -34,10 +35,10 @@ export default function Layout() {
             <Stack.Screen name="index" />{['add', 'signin', 'settings', 'storage', 'chat/[peer]', 'contact/[peer]', 'verify/[peer]'].map((n) => <Stack.Screen key={n} name={n} />)}<Stack.Screen name="photo/[id]" options={{ animation: 'fade' }} /></Stack.Protected>
           <Stack.Protected guard={phase === 'signedOut'}><Stack.Screen name="welcome" /></Stack.Protected>
         </Stack>}
-  </SafeAreaProvider></GestureHandlerRootView>;
+  {!(phase === 'ready' && lock && !open) && <DialogHost />}</SafeAreaProvider></GestureHandlerRootView>;
 }
 function Locked({ onOpen }: { onOpen: () => void }) {
   const ask = useCallback(async () => { if ((await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Sotto' })).success) onOpen(); }, [onOpen]);
   useEffect(() => { void ask(); }, [ask]);
-  return <Screen><Empty icon="lock-closed-outline" title="Sotto is locked" note="Use your fingerprint, face or screen lock."><View style={{ alignSelf: 'stretch' }}><Button title="Unlock" onPress={ask} /></View></Empty></Screen>;
+  return <Screen><Empty title="Sotto is locked" note="Use your fingerprint, face or screen lock."><View style={{ alignSelf: 'stretch' }}><Button icon="finger-print" title="Unlock" onPress={ask} /></View></Empty></Screen>;
 }

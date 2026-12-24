@@ -90,6 +90,8 @@ export const attachment = z.object({
   height: z.number().int().min(1).max(20000).optional(),
   durationMs: z.number().int().min(0).max(86_400_000).optional(),
   thumb: z.base64().max(24_000).optional(),
+  /** Loudness of a voice note over time, one digit per bar. */
+  wave: z.string().regex(/^[0-9]{1,60}$/).optional(),
 });
 export type Attachment = z.infer<typeof attachment>;
 export const content = z.discriminatedUnion('t', [
