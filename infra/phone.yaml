@@ -1,0 +1,8 @@
+# Adds Wi-Fi access for testing on real phones. Only the app server and the (encrypted) file storage are opened.
+services:
+  storage:
+    ports: ["${LAN_IP}:58333:8333"]
+  server:
+    environment:
+      S3_PUBLIC_ENDPOINT: http://${LAN_IP}:58333
+    ports: ["${LAN_IP}:58080:8080"]

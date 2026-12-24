@@ -1,10 +1,10 @@
 # Status, 24 December 2026
 
-**Sotto is a working Android build, tested on emulators. It is not ready for public launch.** The blockers are listed below. It has had no independent security audit, and passing tests do not prove that there are no flaws.
+**Sotto is a working Android build, tested on emulators and briefly on one real phone. It is not ready for public launch.** The blockers are listed below. It has had no independent security audit, and passing tests do not prove that there are no flaws.
 
 ## Implemented and verified
 
-All on macOS with two arm64 emulators (Android 17), the release-mode app and the local server.
+Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the release-mode app and the local server.
 
 | What | How | Result |
 |---|---|---|
@@ -17,6 +17,7 @@ All on macOS with two arm64 emulators (Android 17), the release-mode app and the
 | Document, app lock with a PIN, light theme and 1.6x text | `scripts/e2e-ui.ts` | 5/5 |
 | Files at rest, storage screen, reaction, reply, timer setting, new phone, key-change warning, account deletion | `scripts/e2e-account.ts` | 10/10 |
 | Release build: 63 MB APK (arm64), 16 KB aligned, refuses non-https server when `SOTTO_RELEASE=1`, colour contrast at least 4.5:1 | build tools and scripts | passed |
+| One real Android phone (model not recorded) with an emulator, over Wi-Fi: sign-up, contact request, text both ways, photo from the in-app camera, 6-second voice note played in full, server copies deleted | by hand, `scripts/phone.sh` | passed |
 | No secrets in Git history | gitleaks | none found |
 
 The 30-day expiry was tested by changing timestamps, not by waiting.
@@ -33,8 +34,8 @@ The 30-day expiry was tested by changing timestamps, not by waiting.
 
 ## Implemented but not verified
 - Push notifications: only the payload is tested. Needs a Firebase project. **Without it, messages arrive only while the app is running.**
-- Real phones, Android versions other than 17, and processors other than arm64.
-- Scanning a QR code with a camera, and taking a photo in the app.
+- More than one real phone model, Android versions other than 17, and processors other than arm64.
+- Scanning a QR code with a camera.
 - Block and report buttons in the app (the server side is tested).
 - Low storage and interrupted transfers on a phone (tested in app logic only).
 - Location removal from a video that has GPS data. The code checks for it, but no such video was tested.
