@@ -1,0 +1,1 @@
+{ "extends": "expo/tsconfig.base", "compilerOptions": { "strict": true, "types": ["node"], "noUncheckedIndexedAccess": true, "allowImportingTsExtensions": true, "paths": { "@/*": ["./src/*"] } }, "include": ["src", "test", "modules/*/src", "app.config.ts", ".expo/types/**/*.ts", "expo-env.d.ts"] }

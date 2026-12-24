@@ -1,0 +1,113 @@
+import { randomUUID } from 'node:crypto';
+import { LIMITS } from '@sotto/protocol';
+import { expect, test } from 'vitest';
+import { file, pair, type Phone, type Server } from './world.ts';
+
+const inject = (s: Server, from: Phone, to: Phone, body: object | string, clientMsgId = randomUUID() as string) =>
+  s.queue.get(to.id)!.push({ id: randomUUID(), clientMsgId, from: from.id, fromDevice: s.device.get(from.id)!, type: 2, at: 1, ciphertext: Buffer.from('ENC' + randomUUID() + (typeof body === 'string' ? body : JSON.stringify(body))).toString('base64') });
+
+test('sent, delivered and read states', async () => {
+  const { a, b } = await pair();
+  await a.engine.sendText(b.id, 'hi'); expect((await a.msgs())[0]!.state).toBe('queued');
+  await a.sync(); expect((await a.msgs())[0]!.state).toBe('sent');
+  await b.sync(); await a.sync(); expect((await a.msgs())[0]!.state).toBe('delivered');
+  await b.engine.markRead(a.id); await b.sync(); await a.sync(); expect((await a.msgs())[0]!.state).toBe('read');
+});
+test('offline messages queue, then go out in order', async () => {
+  const { s, a, b } = await pair(); s.online = false;
+  for (const t of ['1', '2', '3']) await a.engine.sendText(b.id, t);
+  await expect(a.sync()).rejects.toThrow(); expect((await a.msgs()).every((m) => m.state === 'queued')).toBe(true);
+  s.online = true; await a.sync(); await b.sync(); expect((await b.msgs()).map((m) => m.text)).toEqual(['1', '2', '3']);
+});
+test('if encryption fails nothing is sent, and the message can be retried', async () => {
+  const { s, a, b } = await pair(); a.encryptError = 'ERR_CRYPTO'; const before = s.sentBodies.length;
+  const id = await a.engine.sendText(b.id, 'secret'); await a.sync();
+  expect(s.sentBodies.length).toBe(before); expect((await a.msgs())[0]!.state).toBe('failed');
+  a.encryptError = null; await a.engine.retry(id); await a.sync(); await b.sync(); expect((await b.msgs())[0]!.text).toBe('secret');
+});
+test.each(['after-decrypt', 'before-ack', 'before-received'])('receiving survives a crash %s: no loss, no duplicate', async (at) => {
+  const { a, b } = await pair(); await a.engine.sendText(b.id, 'once'); await a.sync();
+  b.crash = at; await expect(b.sync()).rejects.toThrow(/crash/);
+  await b.open(); await b.sync(); await b.sync(); expect((await b.msgs()).map((m) => m.text)).toEqual(['once']);
+});
+test('sending survives a crash and a lost reply without duplicates', async () => {
+  const { s, a, b } = await pair(); await a.engine.sendText(b.id, 'x'); s.loseSendReply = 1;
+  await expect(a.sync()).rejects.toThrow(); expect((await a.msgs())[0]!.state).toBe('queued');
+  await a.sync(); expect(new Set(s.sentBodies).size).toBe(1); // the retry is byte-identical
+  a.crash = 'before-sent'; await a.engine.sendText(b.id, 'y'); await a.sync().catch(() => {}); await a.open(); await a.sync(); await b.sync();
+  expect((await b.msgs()).map((m) => m.text)).toEqual(['x', 'y']);
+});
+test('a changed key pauses sending until accepted', async () => {
+  const { s, a, b } = await pair(); await a.engine.sendText(b.id, '1'); await a.sync();
+  s.device.set(b.id, randomUUID()); a.changedKey.add(b.id); await a.engine.sendText(b.id, '2'); await a.sync(); await a.sync();
+  expect((await a.msgs()).map((m) => m.state)).toEqual(['sent', 'queued']); expect(await a.msgs('key_changed')).toHaveLength(1);
+  await a.engine.acceptKey(b.id); await a.sync(); expect((await a.msgs())[1]!.state).toBe('sent');
+});
+test('an unreadable message is requested again and replaced', async () => {
+  const { a, b } = await pair(); await a.engine.sendText(b.id, 'garbled'); await a.sync();
+  b.decryptFails = 1; await b.sync(); expect(await b.msgs('unreadable')).toHaveLength(1);
+  await a.sync(); await b.sync(); expect(await b.msgs('unreadable')).toHaveLength(0); expect((await b.msgs())[0]!.text).toBe('garbled');
+});
+test('endless decryption failures do not loop', async () => {
+  const { s, a, b } = await pair(); b.decryptFails = 1e9; await a.engine.sendText(b.id, 'z');
+  for (let i = 0; i < 12; i++) { await a.sync(); await b.sync(); }
+  expect(s.sentBodies.length).toBeLessThan(10);
+});
+test('hostile content is dropped without stopping the queue', async () => {
+  const { s, a, b } = await pair(); const mine = await b.engine.sendText(a.id, 'mine'); await b.sync(); await a.sync(); const id = randomUUID();
+  inject(s, a, b, 'not json'); inject(s, a, b, { v: 1, id: randomUUID(), at: 1, c: { t: 'msg', text: 'wrong id' } }, id);
+  inject(s, a, b, { v: 1, id, at: 1, c: { t: 'msg', text: 'x'.repeat(9000) } }, id); inject(s, a, b, { v: 1, id, at: 1, c: { t: 'delete', target: mine } }, id);
+  inject(s, a, b, { v: 1, id: mine, at: 1, c: { t: 'msg', text: 'overwrite' } }, mine); inject(s, a, b, { v: 1, id, at: 9e15, c: { t: 'msg', text: 'from the future' } }, id);
+  await b.sync();
+  expect((await b.msgs()).map((m) => m.text).sort()).toEqual(['from the future', 'mine']);
+  expect((await b.db.get<{ at: number }>('SELECT max(at) at FROM messages'))!.at).toBeLessThanOrEqual(b.now); expect(s.queue.get(b.id)).toHaveLength(0);
+});
+test('messages from someone who is not a contact are ignored', async () => {
+  const { s, a, b } = await pair(); await a.engine.sendText(b.id, 'hi'); await a.sync(); b.contacts = []; await b.sync();
+  expect(await b.msgs()).toHaveLength(0); expect(s.queue.get(b.id)).toHaveLength(0);
+});
+test('reactions, delete for me and delete for everyone', async () => {
+  const { a, b } = await pair(); const id = await a.engine.sendText(b.id, 'oops'); await a.sync(); await b.sync();
+  await b.engine.react(a.id, id, '👍'); await b.sync(); await a.sync(); expect(await a.db.all('SELECT emoji, mine FROM reactions')).toEqual([{ emoji: '👍', mine: 0 }]);
+  await a.engine.deleteForEveryone(id); await a.sync(); await b.sync(); expect(await b.msgs()).toHaveLength(0); expect((await b.msgs('deleted'))[0]!.text).toBe('');
+  const keep = await a.engine.sendText(b.id, 'k'); await a.sync(); await b.sync(); await a.engine.deleteForMe(keep); expect(await a.msgs()).toHaveLength(0); expect(await b.msgs()).toHaveLength(1);
+  expect(JSON.stringify(await a.db.all('SELECT * FROM jobs'))).not.toContain('oops');
+});
+test('disappearing messages go from both phones, counted from reading', async () => {
+  const { a, b } = await pair(); await a.engine.setTimer(b.id, 60); await a.engine.sendText(b.id, 'poof'); await a.sync(); await b.sync();
+  a.now += 61_000; b.now += 61_000; await a.engine.sweep(); await b.engine.sweep(); expect(await a.msgs()).toHaveLength(0); expect(await b.msgs()).toHaveLength(1);
+  await b.engine.markRead(a.id); await b.engine.sweep(); expect(await b.msgs()).toHaveLength(1); b.now += 61_000; await b.engine.sweep(); expect(await b.msgs()).toHaveLength(0);
+});
+test('undelivered messages are marked after 30 days', async () => {
+  const { a, b } = await pair(); await a.engine.sendText(b.id, 'late'); await a.sync(); a.now += 31 * 86_400_000; await a.engine.sweep(); expect((await a.msgs())[0]!.state).toBe('expired');
+});
+test('a photo is uploaded, fetched, verified, then removed from the server', async () => {
+  const { s, a, b } = await pair(); a.disk.set('x.enc', 'cipherdata'); await a.engine.sendFile(b.id, file('cipherdata'), 'look');
+  await a.sync(); await a.sync(); expect(s.media.size).toBe(1); await b.sync(); await b.engine.transfers();
+  expect(await b.att()).toMatchObject({ state: 'done', acked: 1 }); expect([...b.disk.values()]).toEqual(['cipherdata']); expect(s.media.size).toBe(0);
+  const id = (await b.msgs())[0]!.id; await a.engine.deleteForEveryone(id); await a.sync(); await b.sync(); expect(b.disk.size).toBe(0); expect(a.disk.size).toBe(0);
+});
+test('a tampered file is discarded and not acknowledged', async () => {
+  const { s, a, b } = await pair(); a.disk.set('x.enc', 'cipherdata'); await a.engine.sendFile(b.id, file('cipherdata')); await a.sync(); await a.sync();
+  [...s.media.values()][0]!.data.set(1, 'cipherdatX'); await b.sync(); await b.engine.transfers();
+  expect((await b.att())!.state).toBe('tampered'); expect(b.disk.size).toBe(0); expect(s.media.size).toBe(1);
+});
+test('an interrupted upload resumes at the missing part', async () => {
+  const { s, a, b } = await pair(); const body = 'z'.repeat(LIMITS.partBytes * 2 + 5); a.disk.set('x.enc', body); await a.engine.sendFile(b.id, file(body));
+  await a.engine.sync(); await a.engine.transfers().catch(() => {}); // may finish; force the interruption below on a second file
+  a.uploads = []; a.disk.set('y.enc', body); await a.engine.sendFile(b.id, { ...file(body), file: 'y.enc' }); let n = 0;
+  const real = (a.engine as any).d.crypto.uploadPart; (a.engine as any).d.crypto.uploadPart = async (...x: unknown[]) => { if (n++ === 1) throw Object.assign(new Error(), { code: 'ERR_NETWORK' }); return real(...x); };
+  await expect(a.engine.transfers()).rejects.toThrow(); await a.engine.transfers(); expect(a.uploads).toEqual([1, 2, 3]); expect(s.media.size).toBe(2);
+});
+test('low storage stops a download without losing the file', async () => {
+  const { s, a, b } = await pair(); a.disk.set('x.enc', 'cipherdata'); const id = await a.engine.sendFile(b.id, file('cipherdata')); await a.sync(); await a.sync();
+  b.free = 1000; await b.sync(); await b.engine.transfers(); expect((await b.att())!.state).toBe('failed'); expect(s.media.size).toBe(1);
+  b.free = 1e12; await b.engine.retry(id); await b.engine.transfers(); expect((await b.att())!.state).toBe('done');
+});
+test('clearing media frees space and keeps messages; usage is per chat', async () => {
+  const { a, b } = await pair(); a.disk.set('x.enc', 'cipherdata'); await a.engine.sendFile(b.id, file('cipherdata'), 'cap'); await a.sync(); await a.sync();
+  expect(await a.engine.usage()).toMatchObject([{ username: 'bob', bytes: 10, files: 1 }]); await a.engine.clearMedia(b.id); expect(a.disk.size).toBe(0); expect(await a.engine.usage()).toEqual([]); expect((await a.msgs())[0]!.text).toBe('cap');
+});
+test('losing permission to message someone marks the message as not sent', async () => {
+  const { s, a, b } = await pair(); s.allowed = false; await a.engine.sendText(b.id, 'x'); await a.sync(); expect((await a.msgs())[0]!.state).toBe('failed');
+});

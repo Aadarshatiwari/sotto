@@ -1,0 +1,17 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.expo/
+apps/mobile/android/
+apps/mobile/ios/
+**/modules/*/android/build/
+**/modules/*/android/.cxx/
+*.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+artifacts/

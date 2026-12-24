@@ -1,0 +1,34 @@
+import { z } from 'zod';
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().default(8080),
+  DATABASE_URL: z.string().min(1),
+  S3_ENDPOINT: z.url(),
+  S3_PUBLIC_ENDPOINT: z.url(),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_ACCESS_KEY: z.string().min(1),
+  S3_SECRET_KEY: z.string().min(16),
+  S3_BUCKET: z.string().min(3),
+  SMTP_URL: z.string().min(1),
+  MAIL_FROM: z.string().default('no-reply@localhost'),
+  EMAIL_PEPPER: z.string().min(32),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().default(''),
+  /** Number of trusted reverse proxies in front of the server. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+  RATE_LIMIT_SCALE: z.coerce.number().positive().default(1),
+});
+export type Config = z.infer<typeof schema>;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = schema.safeParse(env);
+  // Report names only: values may be secrets.
+  if (!parsed.success) throw new Error('Invalid configuration: ' + parsed.error.issues.map((i) => i.path.join('.')).join(', '));
+  const c = parsed.data;
+  if (c.NODE_ENV === 'production') {
+    if (!c.S3_PUBLIC_ENDPOINT.startsWith('https://')) throw new Error('S3_PUBLIC_ENDPOINT must use https in production');
+    if (c.TRUST_PROXY_HOPS < 1) throw new Error('Production must run behind a TLS proxy: set TRUST_PROXY_HOPS');
+    if (c.RATE_LIMIT_SCALE !== 1) throw new Error('RATE_LIMIT_SCALE is for tests only');
+  }
+  return c;
+}

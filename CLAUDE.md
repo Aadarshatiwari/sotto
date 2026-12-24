@@ -1,0 +1,29 @@
+# Sotto (working name): project rules
+
+End-to-end encrypted messenger. Expo app, Fastify server, libsignal. License: AGPL-3.0-only.
+Read `docs/PLAN.md` and `docs/THREAT_MODEL.md` before changing anything that touches keys, messages or media.
+
+## Commands
+- `npm run up` / `npm run down`: local server, database, storage and mail catcher (codes at http://localhost:58025)
+- `npm run typecheck`, `npm test`: all workspaces. Server tests need `npm run up` first.
+- Android: `cd apps/mobile && npx expo prebuild -p android --clean`, then in `android/`:
+  - `./gradlew :secure-core:connectedDebugAndroidTest -PreactNativeArchitectures=arm64-v8a` (needs an emulator)
+  - `./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a`
+- Set `JAVA_HOME` to JDK 17 and `ANDROID_HOME` to the SDK. `android/` is generated: change `app.config.ts` or `plugins/` instead.
+
+## Security rules
+1. Never write our own cryptography or protocol. Only libsignal, libsodium and SQLCipher.
+2. No plaintext fallback. If encryption fails, the message is not sent.
+3. Private keys never leave the device, enter JavaScript, or appear in logs or errors.
+4. Never open the message database unless `PRAGMA cipher_version` returns a value.
+5. Acknowledge only after a verified, durable local save.
+6. Every server query is scoped to the authenticated device or account.
+7. Validate all input, including decrypted content: a contact can be malicious.
+8. Push payloads and notifications carry no text, names or identifiers.
+9. No secrets in Git, no sensitive data in logs, TLS in production.
+10. Pin crypto dependencies exactly. After an upgrade re-run every native test, and re-check the argument order noted in `Vault.kt`.
+
+## Working rules
+- Never claim something works without running it. Say what is a stand-in (`apps/mobile/test/world.ts` uses fake crypto).
+- Fix root causes. Never call the app "unhackable" or "fully secure"; it needs an independent audit before public release.
+- Not in version 1: groups, calls, multiple devices, backups, web, stories. Do not block them.

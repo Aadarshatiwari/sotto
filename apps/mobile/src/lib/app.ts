@@ -1,0 +1,128 @@
+import Constants from 'expo-constants';
+import * as Crypto from 'expo-crypto';
+import { Directory, File, Paths } from 'expo-file-system';
+import * as SQLite from 'expo-sqlite';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
+import core from '../../modules/secure-core';
+import { HttpApi, type Registered } from '../core/api.ts';
+import { type Arg, type Db, migrate } from '../core/db.ts';
+import { Engine } from '../core/engine.ts';
+
+export const apiUrl = Constants.expoConfig?.extra?.apiUrl as string;
+export type Me = Registered;
+export type Net = 'connecting' | 'online' | 'offline';
+type State = { phase: 'loading' | 'signedOut' | 'ready' | 'broken'; me: Me | null; net: Net; signedOutRemotely: boolean };
+
+let state: State = { phase: 'loading', me: null, net: 'connecting', signedOutRemotely: false };
+const subs = new Set<() => void>();
+const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
+export const useApp = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);
+
+const dataSubs = new Set<(peer?: string) => void>();
+const changed = (peer?: string) => dataSubs.forEach((f) => f(peer));
+
+export const api = new HttpApi(apiUrl, () => state.me?.session ?? null, () => { void signedOut(); });
+let sql: SQLite.SQLiteDatabase | null = null;
+export let db: Db;
+export let engine: Engine;
+
+const mediaDir = new Directory(Paths.document, 'media');
+/** Decrypted copies for the video player and other apps live here only while they are open. */
+export const openDir = new Directory(Paths.cache, 'open');
+export const mediaFile = (name: string) => new File(mediaDir, name);
+
+async function openDb(): Promise<void> {
+  if (sql) return;
+  const s = await SQLite.openDatabaseAsync('messages.db');
+  // Without SQLCipher the key would be silently ignored and messages stored in the clear, so refuse to go on.
+  if (!(await s.getFirstAsync<{ cipher_version: string }>('PRAGMA cipher_version'))?.cipher_version) { await s.closeAsync(); throw new Error('no cipher'); }
+  await s.execAsync(`PRAGMA key = "x'${await core.messageDbKey()}'"`);
+  await s.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA temp_store = MEMORY;');
+  // Transactions queue behind each other. Single statements may interleave; the engine only relies on transactions for atomicity.
+  let chain: Promise<unknown> = Promise.resolve();
+  const next: Db = {
+    run: async (q, ...a) => (await s.runAsync(q, a as Arg[])).changes,
+    all: (q, ...a) => s.getAllAsync(q, a as Arg[]),
+    get: (q, ...a) => s.getFirstAsync(q, a as Arg[]),
+    tx: <T,>(fn: () => Promise<T>) => { const p = chain.then(async () => { await s.execAsync('BEGIN'); try { const r = await fn(); await s.execAsync('COMMIT'); return r; } catch (e) { await s.execAsync('ROLLBACK'); throw e; } }); chain = p.catch(() => {}); return p; },
+  };
+  await migrate(next, (q) => s.execAsync(q));
+  if (!mediaDir.exists) mediaDir.create({ intermediates: true });
+  sql = s; db = next;
+  engine = new Engine({ db, api, crypto: core, uuid: Crypto.randomUUID, now: Date.now, changed, files: {
+    uri: (n) => mediaFile(n).uri, remove: async (n) => { const f = mediaFile(n); if (f.exists) f.delete(); },
+    freeBytes: () => Paths.availableDiskSpace, size: (n) => { const f = mediaFile(n); return f.exists ? (f.size ?? -1) : -1; } } });
+}
+/** Removes decrypted leftovers, for example after a crash while a video was open. */
+export function clearTemporary(): void {
+  for (const n of ['open', 'ImagePicker', 'ImageManipulator', 'DocumentPicker', 'Audio', 'Camera']) { try { const d = new Directory(Paths.cache, n); if (d.exists) d.delete(); } catch {} }
+}
+
+let booting: Promise<void> | null = null;
+export function boot(): Promise<void> {
+  booting ??= (async () => {
+    try {
+      clearTemporary();
+      const saved = await core.getSecret('me');
+      if (!saved) return set({ phase: 'signedOut' });
+      await openDb(); set({ me: JSON.parse(saved) as Me, phase: 'ready' }); start();
+    } catch { set({ phase: 'broken' }); }
+  })();
+  return booting;
+}
+export async function finishSignUp(setupToken: string, username?: string): Promise<void> {
+  const id = await core.createIdentity();
+  const me = await api.register({ setupToken, ...(username ? { username } : {}), registrationId: id.registrationId, identityKey: id.identityKey, keys: await core.generateKeys(100) });
+  await core.setSecret('account_id', me.accountId); await core.setSecret('me', JSON.stringify(me));
+  await openDb(); set({ me, phase: 'ready', signedOutRemotely: false }); start();
+}
+/** The server no longer accepts this phone. History stays readable. */
+async function signedOut() { stop(); set({ signedOutRemotely: true, net: 'offline' }); }
+export async function eraseEverything(): Promise<void> {
+  stop();
+  if (sql) { await sql.closeAsync(); sql = null; await SQLite.deleteDatabaseAsync('messages.db').catch(() => {}); }
+  clearTemporary(); if (mediaDir.exists) mediaDir.delete();
+  await core.wipe(); booting = null; set({ phase: 'signedOut', me: null, signedOutRemotely: false });
+}
+
+// ---- Connection: a socket for hints, HTTP for data, growing pauses between attempts. ----
+let ws: WebSocket | null = null, retry: ReturnType<typeof setTimeout> | null = null, sweepTimer: ReturnType<typeof setTimeout> | null = null, wait = 1000, active = false, epoch = 0;
+let appSub: { remove(): void } | null = null;
+function start() {
+  if (active) return; active = true; connect(); void sweep(); void engine.replenishKeys().catch(() => {});
+  appSub = AppState.addEventListener('change', (s) => { if (s === 'active') { wait = 1000; if (!ws) connect(); else void syncNow(); void sweep(); } });
+}
+function stop() { active = false; epoch++; if (retry) clearTimeout(retry); if (sweepTimer) clearTimeout(sweepTimer); ws?.close(); ws = null; appSub?.remove(); appSub = null; }
+function connect() {
+  if (!active || ws || !state.me) return; if (retry) clearTimeout(retry); const mine = ++epoch;
+  // React Native accepts headers here; the token must never go in the URL.
+  const s = new (WebSocket as unknown as new (u: string, p: undefined, o: object) => WebSocket)(apiUrl.replace(/^http/, 'ws') + '/v1/ws', undefined, { headers: { authorization: `Bearer ${state.me.session}` } });
+  ws = s;
+  s.onopen = () => { if (mine !== epoch) return; wait = 1000; void syncNow(); };
+  s.onmessage = (e) => { try { const m = JSON.parse(String(e.data)) as { what?: string }; if (m.what === 'keys') void engine.replenishKeys().catch(() => {}); else void syncNow(); } catch {} };
+  s.onclose = (e) => {
+    if (mine !== epoch) return; ws = null; if (e.code === 4001) return void signedOut(); set({ net: 'offline' });
+    if (active) { retry = setTimeout(connect, wait * (0.7 + Math.random() * 0.6)); wait = Math.min(wait * 2, 60_000); }
+  };
+  s.onerror = () => {};
+}
+export async function syncNow(): Promise<boolean> { try { await engine.sync(); await engine.transfers(); set({ net: 'online' }); return true; } catch { if (!state.signedOutRemotely) { set({ net: 'offline' }); if (active) { if (retry) clearTimeout(retry); retry = setTimeout(() => { if (ws) void syncNow(); else connect(); }, wait); wait = Math.min(wait * 2, 60_000); } } return false; } }
+async function sweep() { if (!active) return; if (sweepTimer) clearTimeout(sweepTimer); const next = await engine.sweep().catch(() => null); sweepTimer = setTimeout(sweep, Math.max(500, Math.min(next ? next - Date.now() : 60_000, 60_000))); }
+/** Runs an engine action, then sends in the background. */
+export async function act<T>(f: () => Promise<T>): Promise<T> { const r = await f(); void syncNow(); return r; }
+
+/** Re-runs a query whenever the database changes. undefined means still loading. */
+export function useQuery<T>(q: () => Promise<T>, deps: unknown[], peer?: string): T | undefined {
+  const [v, setV] = useState<T>();
+  useEffect(() => {
+    let live = true, busy = false, dirty = false;
+    const run = async () => { if (busy) { dirty = true; return; } busy = true; try { do { dirty = false; const r = await q(); if (live) setV(() => r); } while (dirty && live); } catch {} finally { busy = false; } };
+    const f = (p?: string) => { if (!peer || !p || p === peer) void run(); };
+    dataSubs.add(f); void run(); return () => { live = false; dataSubs.delete(f); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return v;
+}
+export async function getSetting(k: string) { return (await db.get<{ v: string }>('SELECT v FROM settings WHERE k = ?', k))?.v ?? null; }
+export async function setSetting(k: string, v: string) { await db.run('INSERT OR REPLACE INTO settings (k, v) VALUES (?,?)', k, v); changed(); }

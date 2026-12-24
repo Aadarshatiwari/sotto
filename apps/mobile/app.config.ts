@@ -1,0 +1,34 @@
+import type { ExpoConfig } from 'expo/config';
+
+const apiUrl = process.env.SOTTO_API_URL ?? 'http://10.0.2.2:58080';
+const allowHttp = process.env.SOTTO_ALLOW_HTTP === '1';
+if (process.env.SOTTO_RELEASE === '1' && (!apiUrl.startsWith('https://') || allowHttp)) throw new Error('Release builds need an https SOTTO_API_URL');
+
+const config: ExpoConfig = {
+  name: 'Sotto', slug: 'sotto', scheme: 'sotto', version: '0.1.0',
+  orientation: 'portrait', userInterfaceStyle: 'automatic', icon: './assets/icon.png', backgroundColor: '#0E1116',
+  ios: { bundleIdentifier: 'app.sotto.messenger', supportsTablet: false },
+  android: {
+    package: 'app.sotto.messenger', versionCode: 1, allowBackup: false,
+    adaptiveIcon: { foregroundImage: './assets/icon-foreground.png', monochromeImage: './assets/icon-mono.png', backgroundColor: '#0E1116' },
+    ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
+    blockedPermissions: ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_AUDIO', 'android.permission.READ_MEDIA_VISUAL_USER_SELECTED', 'android.permission.ACCESS_MEDIA_LOCATION', 'android.permission.READ_EXTERNAL_STORAGE'],
+  },
+  plugins: [
+    ['expo-router', { root: './src/app' }],
+    ['expo-build-properties', { android: {
+      extraMavenRepos: ['https://build-artifacts.signal.org/libraries/maven/'], usesCleartextTraffic: allowHttp,
+      packagingOptions: { exclude: ['**/libsignal_jni_testing.so', '**/libsignal_jni*.dylib', '**/signal_jni*.dll'] },
+    } }],
+    ['expo-sqlite', { useSQLCipher: true }],
+    ['expo-splash-screen', { image: './assets/icon-foreground.png', imageWidth: 220, backgroundColor: '#0E1116' }],
+    ['expo-image-picker', { photosPermission: false, cameraPermission: 'Take a photo to send.' }],
+    ['expo-camera', { cameraPermission: 'Scan a safety code.' }],
+    ['expo-audio', { microphonePermission: 'Record voice notes.', enableBackgroundPlayback: false }],
+    ['expo-local-authentication', { faceIDPermission: 'Unlock Sotto.' }],
+    'expo-video', 'expo-image', 'expo-sharing', 'expo-notifications',
+    './plugins/withPrivateStorage.js', './plugins/withDesugaring.js',
+  ],
+  extra: { apiUrl },
+};
+export default config;

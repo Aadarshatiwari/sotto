@@ -1,0 +1,1 @@
+{ "compilerOptions": { "strict": true, "noEmit": true, "target": "ES2024", "module": "ESNext", "moduleResolution": "bundler", "erasableSyntaxOnly": true, "noUncheckedIndexedAccess": true, "skipLibCheck": true, "types": [] }, "include": ["src"] }
