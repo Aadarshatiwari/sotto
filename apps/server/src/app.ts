@@ -9,6 +9,7 @@ import type { z } from 'zod';
 import { drainStorage } from './cleanup.ts';
 import type { Config } from './config.ts';
 import { type Db, type Tx, tx } from './db.ts';
+import { passFiles } from './files.ts';
 import type { Push } from './push.ts';
 import { relayAccess } from './relay.ts';
 import type { Storage } from './storage.ts';
@@ -135,6 +136,7 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
 
   // The Android app itself, for people who are invited: a short address that leads to a short-lived link to the file.
   if (config.APP_FILE) app.get('/download', { config: limit(20, '1 hour', true) }, async (_req, reply) => reply.redirect(await storage.appUrl(config.APP_FILE)));
+  if (config.FILES_THROUGH_SERVER === '1') passFiles(app, config, limit(300, '1 minute', true));
   app.get('/health', async () => { await db.query('SELECT 1'); return { ok: true }; });
 
   // ---- Sign-in ----
@@ -438,7 +440,10 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
       const { parts } = parse(P.completeMedia, req.body);
       if (m.state === 'ready') return reply.code(204).send();
       // If an earlier completion succeeded but its reply was lost, the object already exists.
-      const size = await storage.complete(m.storage_key, m.upload_id, parts).catch(() => storage.size(m.storage_key).catch(() => -1));
+      const size = await storage.complete(m.storage_key, m.upload_id, parts).catch(() => storage.size(m.storage_key).catch((e: { name?: string; $metadata?: { httpStatusCode?: number } }) => {
+        app.log.error({ event: 'storage_failed', type: e.name, status: e.$metadata?.httpStatusCode });
+        return -1;
+      }));
       if (size === -1) throw new ApiError(409, 'upload_incomplete');
       if (size !== Number(m.byte_size)) {
         await db.query('DELETE FROM media_objects WHERE id = $1', [m.id]);

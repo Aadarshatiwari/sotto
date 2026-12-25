@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { DeleteBucketCommand, DeleteObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
+import { DeleteBucketCommand, DeleteObjectCommand, ListObjectVersionsCommand, S3Client } from '@aws-sdk/client-s3';
 import * as S from '@signalapp/libsignal-client';
 import type { PreKeyBundle, Envelope, KeyUpload } from '@sotto/protocol';
 import type { FastifyInstance } from 'fastify';
@@ -47,7 +47,8 @@ export async function world(opts: { scale?: number; push?: boolean; config?: Rec
     // Each bucket reserves storage volumes, so test buckets must not pile up.
     const s3 = new S3Client({ region: 'us-east-1', endpoint: config.S3_ENDPOINT, forcePathStyle: true, credentials: { accessKeyId: config.S3_ACCESS_KEY, secretAccessKey: config.S3_SECRET_KEY } });
     const Bucket = config.S3_BUCKET;
-    for (const o of (await s3.send(new ListObjectsV2Command({ Bucket }))).Contents ?? []) await s3.send(new DeleteObjectCommand({ Bucket, Key: o.Key! }));
+    const left = await s3.send(new ListObjectVersionsCommand({ Bucket }));
+    for (const o of [...(left.Versions ?? []), ...(left.DeleteMarkers ?? [])]) await s3.send(new DeleteObjectCommand({ Bucket, Key: o.Key!, VersionId: o.VersionId }));
     await s3.send(new DeleteBucketCommand({ Bucket }));
   } };
 }

@@ -1,0 +1,16 @@
+# Added on top of infra/home/compose.yaml: files wait on this computer instead of in Backblaze B2, whose free plan stops all downloads for the
+# day once its allowance is used. Phones reach them through the server, encrypted. FILES_ADDRESS is the https address the app uses.
+# Cloudflare's free plan is not meant for lots of video: for more than a few friends use a paid storage.
+services:
+  server:
+    environment:
+      FILES_THROUGH_SERVER: "1"
+      S3_ENDPOINT: http://storage:8333
+      S3_PUBLIC_ENDPOINT: ${FILES_ADDRESS}
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET: sotto-media
+      S3_VERSIONED: "0"
+      APP_FILE: ""
+  storage: { restart: unless-stopped }

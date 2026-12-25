@@ -28,6 +28,8 @@ if ! has MAIL_FROM; then
   put SMTP_URL "smtps://${MAIL/@/%40}:$V@smtp.gmail.com:465"; put MAIL_FROM "Sotto <$MAIL>"
 fi
 HOST="$(sed -n 's/^HOST=//p' "$F")"
-docker compose --env-file infra/.env --env-file "$F" -f infra/compose.yaml -f infra/home/compose.yaml up -d --build --wait
+# With FILES_ADDRESS set, files wait on this computer instead of in Backblaze: see infra/home/files.yaml.
+MORE=(); has FILES_ADDRESS && MORE=(-f infra/home/files.yaml)
+docker compose --env-file infra/.env --env-file "$F" -f infra/compose.yaml -f infra/home/compose.yaml ${MORE[@]+"${MORE[@]}"} up -d --build --wait
 for i in $(seq 1 20); do [ "$(curl -s -m 5 "https://$HOST/health")" = '{"ok":true}' ] && { echo "Sotto is on the internet: https://$HOST"; exit 0; }; sleep 3; done
 echo "The server runs, but https://$HOST does not answer yet. Check the tunnel's route in Cloudflare: http://server:8080"; exit 1

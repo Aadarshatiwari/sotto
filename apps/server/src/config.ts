@@ -14,6 +14,8 @@ const schema = z.object({
   APP_FILE: z.string().default(''),
   /** 1 for storage that keeps old versions: deleting then removes each of them. */
   S3_VERSIONED: z.enum(['0', '1']).default('0'),
+  /** 1 when phones cannot reach the storage directly: encrypted files then pass through this server. S3_PUBLIC_ENDPOINT is its own address. */
+  FILES_THROUGH_SERVER: z.enum(['0', '1']).default('0'),
   SMTP_URL: z.string().min(1),
   MAIL_FROM: z.string().default('no-reply@localhost'),
   EMAIL_PEPPER: z.string().min(32),
