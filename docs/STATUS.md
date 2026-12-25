@@ -42,7 +42,7 @@ The 30-day expiry was tested by changing timestamps, not by waiting.
 - The app lock switch could not be reached with a screen reader.
 - Found by the owner on a real phone: voice notes stayed silent on vibrate after recording one, a pale bar behind the navigation buttons, and a gap above the keyboard.
 - Found by the owner on a real phone: the app did not feel smooth. The test phones had animations switched off, which hid it. A chat opened empty and then jumped, messages jumped after the keyboard, each letter and each send redrew the whole chat, and every voice note in view loaded a player. A reused row could also play another message's voice note.
-- Found by the owner on a real phone (0.4.0): the dialling tone sounded only once. The library's tone plays a single time by design.
+- Found by the owner on a real phone (0.4.0): the dialling tone seemed to sound only once. It was the library's phone tone: 2 seconds of sound, then 4 of silence (measured in the owner's recording).
 - After the redesign: the keyboard covered the sign-in button, the recording meter froze, some avatars had no colour, and holding a link opened it instead of the menu.
 
 - Calls (0.4): Mute pressed before the line was open only looked muted. A phone with a wrong clock did not ring. A call whose sending seemed to fail could keep ringing. After an app was closed during a call, calling again was refused as busy. A voice and a video call at the same moment could turn on a camera.
