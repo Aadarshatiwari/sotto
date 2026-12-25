@@ -9,6 +9,7 @@ import { drainStorage } from './cleanup.ts';
 import type { Config } from './config.ts';
 import { type Db, type Tx, tx } from './db.ts';
 import type { Push } from './push.ts';
+import { relayAccess } from './relay.ts';
 import type { Storage } from './storage.ts';
 
 export class ApiError extends Error {
@@ -394,11 +395,9 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
       if (!r) throw new ApiError(404, 'not_found');
       return r as { id: string; storage_key: string; upload_id: string; byte_size: string; state: string };
     };
-    /** Short-lived access to the call relay (coturn's shared-secret scheme). The name is random, so the relay does not learn whose call it is. */
     a.get('/v1/calls/ice', { config: limit(30) }, async (): Promise<P.IceServers> => {
-      if (!config.TURN_URLS) return { iceServers: [] };
-      const username = `${Math.floor(Date.now() / 1000) + 6 * 3600}:${randomBytes(9).toString('base64url')}`;
-      return { iceServers: [{ urls: config.TURN_URLS.split(',').map((u) => u.trim()), username, credential: createHmac('sha1', config.TURN_SECRET).update(username).digest('base64') }] };
+      // Without a relay many calls still connect directly, so a relay that is down must not stop them.
+      try { return await relayAccess(config); } catch { app.log.error({ event: 'relay_access_failed' }); return { iceServers: [] }; }
     });
     a.post('/v1/media', { config: limit(60) }, async (req) => {
       const b = parse(P.createMedia, req.body);

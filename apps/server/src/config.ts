@@ -16,6 +16,9 @@ const schema = z.object({
   /** Relay for calls between phones that cannot reach each other. Comma-separated turn: or turns: addresses. */
   TURN_URLS: z.string().default(''),
   TURN_SECRET: z.string().default(''),
+  /** Cloudflare's relay, used instead when set. */
+  CF_TURN_KEY_ID: z.string().regex(/^[0-9a-f]*$/).default(''),
+  CF_TURN_TOKEN: z.string().default(''),
   FCM_SERVICE_ACCOUNT_JSON: z.string().default(''),
   /** Number of trusted reverse proxies in front of the server. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
@@ -29,6 +32,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!parsed.success) throw new Error('Invalid configuration: ' + parsed.error.issues.map((i) => i.path.join('.')).join(', '));
   const c = parsed.data;
   if (c.TURN_URLS && c.TURN_SECRET.length < 32) throw new Error('TURN_SECRET must have at least 32 characters');
+  if (c.CF_TURN_KEY_ID && c.CF_TURN_TOKEN.length < 32) throw new Error('CF_TURN_TOKEN is missing');
   if (c.NODE_ENV === 'production') {
     if (!c.S3_PUBLIC_ENDPOINT.startsWith('https://')) throw new Error('S3_PUBLIC_ENDPOINT must use https in production');
     if (c.TRUST_PROXY_HOPS < 1) throw new Error('Production must run behind a TLS proxy: set TRUST_PROXY_HOPS');

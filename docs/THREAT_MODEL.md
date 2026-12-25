@@ -50,6 +50,11 @@ email or unlocked phone gets the same powers. An invite code can be passed on: i
 **Usernames can change**, and an old one becomes free for others. A chat belongs to the account, not to the name, and shows a note
 when a contact's name changes. Safety numbers stay the same. A name alone never proves who someone is.
 
+**With the Cloudflare setup (`infra/home`)** Cloudflare ends the https connection. It can then see what the server sees while
+operating, including IP addresses, usernames, the email address and code at sign-in, and session tokens: whoever controls it could act as
+a signed-in phone towards the server, but still not read messages, files or calls. R2 holds the waiting encrypted files, and
+Cloudflare's call relay sees what coturn would. Google sees the addresses that sign-in codes are sent to.
+
 **Never sent to it:** plaintext, file names, captions, thumbnails, file keys, private keys or safety-number
 results. It is not told which messages are receipts or reactions, though timing and size may suggest it.
 

@@ -15,6 +15,14 @@ machine (Ubuntu, Arm), DuckDNS, a Gmail account used only for sign-in codes, Fir
 Open TCP 80, 443, 3478 and UDP 3478, 49160-49400 in Oracle's own network rules first. The setup covers points 1, 2, 6, 7 and 8 below and the call relay.
 Play signs the app with its own key, so the test version must be removed first and its chats are lost.
 
+## Free start from home, through Cloudflare
+`bash infra/home/setup.sh` puts the server on this computer on the internet, with the accounts it already has. It needs a domain on Cloudflare. The computer must stay on and awake.
+1. **Tunnel** (Networking, Tunnels): create one and copy its token. Add a published application: a one-level name such as `sotto.example.com`, service `http://server:8080`. The free certificate does not cover deeper names.
+2. **R2**: create a private bucket with a lifecycle rule that deletes objects after 31 days, and an API token with read and write access to that bucket only. Cloudflare's free terms do not allow videos through the tunnel, so files go to R2 directly. Free up to 10 GB; needs a payment method.
+3. **Realtime, TURN Server**: create a key. Free up to 1,000 GB a month.
+4. **Gmail** account used only for Sotto, with an app password, for sign-in codes.
+Turn on “Only invited people” first. Files that were still waiting on the old storage are not moved.
+
 ## Server
 1. Run `apps/server/Dockerfile` behind a reverse proxy that ends TLS and passes WebSockets. The server itself speaks plain HTTP and must not be reachable directly.
 2. Set `NODE_ENV=production`, `TRUST_PROXY_HOPS` (exact number of proxies) and the variables in `infra/.env.example`. `S3_PUBLIC_ENDPOINT` must be https. Production refuses to start otherwise.

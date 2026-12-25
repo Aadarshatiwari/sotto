@@ -8,8 +8,8 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 
 | What | How | Result |
 |---|---|---|
-| Server: accounts, isolation between users, keys, delivery, media deletion, blocking, rate limits, leak scan, short-lived relay access for calls, owner's list and invites | `npm test -w @sotto/server` (real PostgreSQL, SeaweedFS, libsignal clients) | 41/41 |
-| App logic: queue, crashes, retries, hostile content, timers, transfers, call logic | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto, a stand-in server and stand-in call media** | 48/48 |
+| Server: accounts, isolation between users, keys, delivery, media deletion, blocking, rate limits, leak scan, short-lived relay access for calls, owner's list and invites | `npm test -w @sotto/server` (real PostgreSQL, SeaweedFS, libsignal clients) | 42/42 |
+| App logic: queue, crashes, retries, hostile content, timers, transfers, call logic | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto, a stand-in server and stand-in call media** | 49/49 |
 | Encryption on Android: tampering, replay, order, key change, file encryption, video conversion | `:secure-core:connectedDebugAndroidTest` (real libsignal, SQLCipher, libsodium) | 19/19 |
 | Text: sign-up, requests, offline both ways, read state, safety numbers, delete for everyone, scans of server, phone files and logs | `scripts/e2e.ts` | 14/14 |
 | Photo, video, voice note; GPS and description removed from a photo; server copy deleted; photo opens offline after a restart; voice note plays on vibrate | `scripts/e2e-media.ts` | 7/7 |
@@ -49,8 +49,11 @@ The 30-day expiry was tested by changing timestamps, not by waiting.
 - Calls (0.4): Mute pressed before the line was open only looked muted. A phone with a wrong clock did not ring. A call whose sending seemed to fail could keep ringing. After an app was closed during a call, calling again was refused as busy. A voice and a video call at the same moment could turn on a camera.
 - The chat list could hide the newest chat above the top edge, and new contacts without messages were last.
 
+### Version 0.5.1 (25 December 2026)
+A call cut off by Android closing the app is now shown with its length, at most about 10 seconds short. On two emulators, with a separate local server: calls 12/12, messages 14/14, media 7/7, sign-in 2/2, screens 5/5, account 10/10, members 8/8. The phone file is the same code with another server address. Messages and the live connection also worked through a temporary Cloudflare Tunnel.
+
 ## Implemented but not verified
-- **Known fault:** if Android closes the app in the middle of a call, the chat later says “No answer” or “Missed voice call” instead of how long the call was. Seen on 25 December 2026 when both apps were closed during a call.
+- The Cloudflare setup (`infra/home`): tested with stand-ins only, not yet with a real tunnel, R2, call relay or Gmail.
 - The internet server (`infra/prod`). Tried once on a Mac with its own test certificates: https, live connection, message, a 12 MB file, refusal of unsigned links, and the relay (own address allowed, private networks and wrong passwords refused). **Not yet run on a real server**: `setup.sh`, real certificates, Gmail, the machine's firewall and the nightly backup.
 - Calls on real phones: sound, echo, real cameras, headphones and Bluetooth, battery, and smoothness at 30 pictures a second.
 - **Calls ring only while Sotto is open.** Android cuts a background app's network after about 5 seconds, so ringing needs Firebase push. Calls outside the home network also need a public relay.

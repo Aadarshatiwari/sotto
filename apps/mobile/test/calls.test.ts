@@ -114,3 +114,10 @@ test('call details without an encryption fingerprint, or with keys the server st
   expect(content.safeParse(ok).success).toBe(true); expect(content.safeParse({ ...ok, sdp: 'v=0\r\ns=no fingerprint at all\r\n' }).success).toBe(false);
   expect(content.safeParse({ ...ok, sdp: ok.sdp + 'a=crypto:1 AES_CM_128 inline:abc\r\n' }).success).toBe(false);
 });
+test('when the app is closed during a call, both chats still show the call and about how long it was', async () => {
+  const { a, b } = await two(); await a.calls.start(b.p.id, false); await b.p.sync(); await b.calls.answer(); await a.p.sync(); await rest(); a.on[0]!.up(); b.on[0]!.up(); await rest();
+  for (const t of [a, b]) expect(await line(t.p)).toEqual([{ video: false, end: 'done', sec: 0 }]);
+  a.p.now += 20_000; if (b.p.now !== a.p.now) b.p.now = a.p.now; await vi.advanceTimersByTimeAsync(20_000); await rest();
+  for (const t of [a, b]) { t.calls.call = null; expect(await line(t.p)).toEqual([{ video: false, end: 'done', sec: 20 }]); } // closed: nothing ran at the end
+  a.p.now += 60_000; b.p.now = a.p.now; await vi.advanceTimersByTimeAsync(60_000); await rest(); for (const t of [a, b]) expect((await line(t.p))[0]!.sec).toBe(20);
+});

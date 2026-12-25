@@ -20,20 +20,20 @@ export type Call = {
   since: number | null; shaky: boolean; muted: boolean; camera: boolean; end: End | null;
 };
 export type CallDeps = {
-  engine: Pick<Engine, 'placeCall' | 'answerCall' | 'updateCall' | 'endCall' | 'forgetCall' | 'callSent' | 'sync'>;
+  engine: Pick<Engine, 'placeCall' | 'answerCall' | 'updateCall' | 'endCall' | 'noteCall' | 'forgetCall' | 'callSent' | 'sync'>;
   ice: () => Promise<IceServers>;
   /** Asks for the microphone (and camera). */
   allow: (video: boolean) => Promise<boolean>;
   open: (video: boolean, ice: IceServers, on: LineEvents) => Promise<Line>;
   uuid: () => string; now: () => number; changed: (c: Call | null) => void;
 };
-export const RING_MS = 45_000, CONNECT_MS = 30_000, LOST_MS = 30_000, REPAIR_MS = 2000, SHOW_END_MS = 1800;
+export const RING_MS = 45_000, CONNECT_MS = 30_000, LOST_MS = 30_000, REPAIR_MS = 2000, SHOW_END_MS = 1800, NOTE_MS = 10_000;
 
 /** Decides what happens in a call. At most one call at a time. */
 export class Calls {
   call: Call | null = null;
   private d: CallDeps; private line: Line | null = null; private theirs: string | null = null; private timer: ReturnType<typeof setTimeout> | null = null;
-  private fixing: ReturnType<typeof setTimeout> | null = null; private tries = 0; private spell = 0;
+  private fixing: ReturnType<typeof setTimeout> | null = null; private tries = 0; private spell = 0; private noting: ReturnType<typeof setInterval> | null = null;
   constructor(d: CallDeps) { this.d = d; }
 
   private set(p: Partial<Call>) { if (this.call) { this.call = { ...this.call, ...p }; this.d.changed(this.call); } }
@@ -41,12 +41,12 @@ export class Calls {
   private is(id: string) { return this.call?.id === id && this.call.phase !== 'ended'; }
   private begin(c: Pick<Call, 'id' | 'peer' | 'video' | 'out' | 'phase'>) {
     if (this.timer) clearTimeout(this.timer);
-    this.stopFixing(); this.tries = 0;
+    this.stopFixing(); this.stopNoting(); this.tries = 0;
     this.call = { ...c, since: null, shaky: false, muted: false, camera: c.video, end: null }; this.d.changed(this.call);
   }
   private events(id: string): LineEvents {
     return {
-      up: () => { if (!this.is(id)) return; if (this.timer) clearTimeout(this.timer); this.stopFixing(); this.set({ phase: 'active', shaky: false, since: this.call!.since ?? this.d.now() }); },
+      up: () => { if (!this.is(id)) return; if (this.timer) clearTimeout(this.timer); this.stopFixing(); this.set({ phase: 'active', shaky: false, since: this.call!.since ?? this.d.now() }); this.note(id); },
       shaky: () => this.lost(id),
       down: () => { if (this.is(id) && this.call!.phase === 'active') this.lost(id); else if (this.is(id)) void this.finish(id, 'failed'); },
     };
@@ -64,6 +64,16 @@ export class Calls {
     };
     this.stopFixing(); this.fixing = setTimeout(() => void step(), REPAIR_MS);
   }
+  /** Writes down that the call was answered and how long it has lasted, so the chat is still right if Android closes the app before the end. */
+  private note(id: string) {
+    if (this.noting) return;
+    const write = () => {
+      const c = this.call; if (!this.is(id) || !c?.since) return this.stopNoting();
+      void this.d.engine.noteCall(c.peer, id, { video: c.video, end: 'done', sec: Math.round((this.d.now() - c.since) / 1000) }).catch(() => {});
+    };
+    this.noting = setInterval(write, NOTE_MS); write();
+  }
+  private stopNoting() { if (this.noting) clearInterval(this.noting); this.noting = null; }
   private stopFixing() { if (this.fixing) clearTimeout(this.fixing); this.fixing = null; }
 
   async start(peer: string, video: boolean): Promise<void> {
@@ -115,7 +125,7 @@ export class Calls {
   private async finish(id: string, end: End, tell = true): Promise<void> {
     const c = this.call; if (!c || c.id !== id || c.phase === 'ended') return;
     const placed = c.phase !== 'starting'; const sec = c.since ? Math.round((this.d.now() - c.since) / 1000) : 0;
-    this.stopFixing(); this.line?.close(); this.line = null; this.theirs = null;
+    this.stopFixing(); this.stopNoting(); this.line?.close(); this.line = null; this.theirs = null;
     this.set({ phase: 'ended', end }); this.after(SHOW_END_MS, () => { if (this.call?.id === id) { this.call = null; this.d.changed(null); } });
     if (c.out && !placed) return;
     const log: CallInfo = { video: c.video, sec, end: c.since ? 'done' : end === 'declined' || end === 'busy' ? end : end === 'missed' || (!c.out && end === 'hangup') ? 'missed' : end === 'unanswered' || end === 'hangup' ? 'unanswered' : 'failed' };

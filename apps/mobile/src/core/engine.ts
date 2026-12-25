@@ -116,6 +116,8 @@ export class Engine {
   }
   async answerCall(peer: string, id: string, sdp: string): Promise<void> { await this.enqueue(peer, this.d.uuid(), { t: 'call-answer', call: id, sdp }, this.d.now()); }
   async updateCall(peer: string, id: string, kind: 'offer' | 'answer', n: number, sdp: string): Promise<void> { await this.enqueue(peer, this.d.uuid(), { t: 'call-update', call: id, kind, n, sdp }, this.d.now()); }
+  /** During a call. The chat is not redrawn: it shows the call as running anyway. */
+  async noteCall(peer: string, id: string, log: CallInfo): Promise<void> { await this.d.db.run("UPDATE messages SET text = ?, read = 1 WHERE id = ? AND peer = ? AND kind = 'call'", JSON.stringify(log), id, peer); }
   /** why is null when they ended it. Connection details are removed: they contain network addresses. */
   async endCall(peer: string, id: string, why: Extract<CallContent, { t: 'call-end' }>['why'] | null, log: CallInfo): Promise<void> {
     const { db, uuid, now } = this.d;

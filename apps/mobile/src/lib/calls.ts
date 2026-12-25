@@ -54,7 +54,7 @@ export const useTalking = () => useSyncExternalStore((f) => { subs.add(f); retur
 export const shrink = (small: boolean) => set({ small });
 
 const calls = new Calls({
-  engine: { placeCall: (...a) => engine.placeCall(...a), answerCall: (...a) => engine.answerCall(...a), updateCall: (...a) => engine.updateCall(...a), endCall: (...a) => engine.endCall(...a), forgetCall: (...a) => engine.forgetCall(...a), callSent: (...a) => engine.callSent(...a), sync: () => engine.sync() },
+  engine: { placeCall: (...a) => engine.placeCall(...a), answerCall: (...a) => engine.answerCall(...a), updateCall: (...a) => engine.updateCall(...a), endCall: (...a) => engine.endCall(...a), noteCall: (...a) => engine.noteCall(...a), forgetCall: (...a) => engine.forgetCall(...a), callSent: (...a) => engine.callSent(...a), sync: () => engine.sync() },
   ice: () => api.iceServers(), allow, uuid: Crypto.randomUUID, now: Date.now,
   open: async (video, ice, on) => openLine(video, ice, (await getSetting('relay')) === '1', on, (p) => set({ pictures: { ...view.pictures, ...p } })),
   changed: (c) => { const fresh = c && c.id !== view.call?.id; set({ call: c, ...(fresh ? { small: false, pictures: none } : {}), ...(c ? {} : { small: false, pictures: none }) }); follow(c); },

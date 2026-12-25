@@ -3,9 +3,10 @@
 import { execFileSync } from 'node:child_process';
 import { APP, Device, signUp, sleep } from './device.ts';
 const [a, b] = [new Device('emulator-5570', 'call-a'), new Device('emulator-5572', 'call-b')]; const an = process.argv[2]!, bn = process.argv[3] ?? `kai_${Date.now() % 100000}`;
+const TURN = process.env.SOTTO_TURN ?? 'sotto-turn-1';
 const t0 = Date.now(); let n = 0; const ok = (x: string) => { n++; console.log(`PASS ${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s  ${x}`); };
 const perms = (d: Device, on: boolean) => { for (const p of ['CAMERA', 'RECORD_AUDIO']) d.sh(`pm ${on ? 'grant' : 'revoke'} ${APP} android.permission.${p}`); };
-const relay = () => execFileSync('docker', ['logs', 'sotto-turn-1'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
+const relay = () => execFileSync('docker', ['logs', TURN], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
 const serviceOn = (d: Device) => /CallService/.test(d.sh(`dumpsys activity services ${APP}`));
 // The call clock ticks every second and the screen can only be read after a second of rest, so a running call is
 // checked from the outside and tapped by position. Afterwards the chat says how it went: a length means it connected.
@@ -43,8 +44,13 @@ await sleep(2200); await a.tap('Voice call'); await b.see('Incoming voice call',
 await sleep(2200); const ring = (await a.still('Voice call')); b.sh('input keyevent 3'); await sleep(800); await press(a, ring, 3500); const live = () => b.sh('dumpsys notification --noredact');
 if (!live().includes('String (Incoming call)')) throw new Error('no notification in the background'); if (live().split('\n').some((l) => /android\.(title|text)=/.test(l) && l.includes(an))) throw new Error('the notification names someone'); await a.tap('End call'); /* cut off from the network it can't hear that the caller gave up, so it must stop by itself */ await until('notification gone', () => !live().includes('String (Incoming call)'), 60_000); ok('in the background it rings with a notification that names nobody, and stops by itself');
 
+// Android may close an app at any moment. Then nobody hangs up, and the chat must still say that they talked.
+a.launch(); b.launch(); await sleep(2200); for (const [d, who] of [[a, bn], [b, an]] as const) if (!d.find('Voice call')) await d.tap(new RegExp(`^${who}\\.`), 30_000);
+await a.tap('Voice call'); await b.tap('Answer', 20_000); await until('call service on both', () => serviceOn(a) && serviceOn(b)); await sleep(14_000); a.kill(); b.kill(); await sleep(1500);
+for (const [d, who] of [[a, bn], [b, an]] as const) { d.launch(); await d.tap(new RegExp(`^${who}\\.`), 40_000); const m = /^Voice call, 0:(\d\d)/.exec(await says(d, /^Voice call, 0:/))!; if (Number(m[1]) < 10 || Number(m[1]) > 20) throw new Error(`${d.name}: ${m[0]}`); d.shot('closed'); } ok('both apps closed during a call: both chats still show it with its length');
+
 // The two emulators share a virtual Wi-Fi, so the calls above connect directly. With this setting everything must use the relay.
-const traffic = () => { const l = execFileSync('docker', ['exec', 'sotto-turn-1', 'cat', '/proc/net/dev'], { encoding: 'utf8' }).split('\n').find((x) => x.includes('eth0'))!.split(':')[1]!.trim().split(/\s+/); return Number(l[0]) + Number(l[8]); };
+const traffic = () => { const l = execFileSync('docker', ['exec', TURN, 'cat', '/proc/net/dev'], { encoding: 'utf8' }).split('\n').find((x) => x.includes('eth0'))!.split(':')[1]!.trim().split(/\s+/); return Number(l[0]) + Number(l[8]); };
 const hide = async (on: boolean) => { a.kill(); a.launch(); await a.tap('Settings', 40_000); const row = await a.see(/^Hide my IP address in calls/); a.sh(`input tap ${row.x} ${row.y}`); await sleep(900); a.shot(on ? 'hide-on' : 'hide-off'); a.back(); await sleep(700); };
 await hide(true); b.launch(); await a.tap(new RegExp(`^${bn}\\.`)); const before = traffic(); await a.tap('Voice call'); await b.tap('Answer', 20_000); await until('call service on both', () => serviceOn(a) && serviceOn(b)); await sleep(10_000); await press(a, end); await talked('Voice', 8);
 const moved = traffic() - before; if (moved < 60_000) throw new Error(`only ${moved} bytes through the relay`); await hide(false); ok(`with the IP address hidden, the call goes through the relay (${Math.round(moved / 1024)} KB)`);
