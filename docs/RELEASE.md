@@ -22,7 +22,7 @@ Play signs the app with its own key, so the test version must be removed first a
 3. **ExpressTURN**: a free account, 1,000 GB a month. Its free plan has one fixed username and password, which every signed-in phone receives. Cloudflare's relay (`CF_TURN_KEY_ID`, `CF_TURN_TOKEN`) gives short-lived access instead, but may need a payment method.
 4. **Gmail** account used only for Sotto, with an app password, for sign-in codes.
 
-To keep the owner's own domain out of links and out of the app, `infra/home/front` is a small Cloudflare Worker with a free `workers.dev` address that passes everything on. It needs two secrets: `ORIGIN` (the tunnel's https address) and `FRONT_SECRET` (the same value as in `infra/home/.env`). `node scripts/publish-app.ts <file.apk> <version>` puts the app behind `/download`; check the file first with `python3 -I scripts/find-in-app.py <file.apk> <word>`.
+To keep the owner's own domain out of links and out of the app, `infra/home/front` is a small Cloudflare Worker with a free `workers.dev` address that passes everything on. It needs two secrets: `ORIGIN` (the tunnel's https address) and `FRONT_SECRET` (the same value as in `infra/home/.env`). `node scripts/split-app.ts <file.apk> <version> <folder>/public` prepares the app for its `/download`, so that app downloads do not use up Backblaze's free traffic (about three times what is stored). Without the forwarder, `node scripts/publish-app.ts <file.apk> <version>` puts the app behind the server's own `/download`; check the file first with `python3 -I scripts/find-in-app.py <file.apk> <word>`.
 Turn on “Only invited people” first. Files that were still waiting on the old storage are not moved.
 
 ## Server
