@@ -30,13 +30,13 @@ function follow(c: Call | null) {
   if (!c || (same && c.phase === before)) return;
   const quiet = () => { InCall.stopRingtone(); InCall.stopRingback(); void service?.ring(false).catch(() => {}); };
   if (c.phase === 'ringing') {
-    InCall.startRingtone('_DEFAULT_', [0, 700, 900], '', 50);
+    InCall.startRingtone('_BUNDLE_', [0, 700, 900], '', 50);
     if (AppState.currentState !== 'active') void service?.ring(true).catch(() => {});
   } else if (c.phase === 'starting' || c.phase === 'connecting') {
     quiet();
     if (!same || before === 'ringing') { InCall.start({ media: c.video ? 'video' : 'audio' }); InCall.setKeepScreenOn(c.video); auto(); }
     // Only once the microphone is allowed; Android refuses the service otherwise.
-  } else if (c.phase === 'calling') { InCall.startRingback('_DTMF_'); void service?.start(c.video).catch(() => {}); }
+  } else if (c.phase === 'calling') { InCall.startRingback('_BUNDLE_'); void service?.start(c.video).catch(() => {}); }
   else if (c.phase === 'active') { quiet(); if (before !== 'active') void service?.start(c.video).catch(() => {}); }
   else if (c.phase === 'ended') { quiet(); InCall.setKeepScreenOn(false); InCall.stop(); void service?.stop().catch(() => {}); }
 }

@@ -22,6 +22,7 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 | Version 0.3 look: brighter colours, new icon, row of recent people, message animation. Scrolling a chat of 110 messages: 3% late frames, 4% in version 0.2 (one run each, emulator only) | `scripts/smooth.ts`; screens checked by eye in both themes | passed |
 | Version 0.4 calls: voice, video, camera off, on and flip, decline, giving up, chat during a call, call kept in the background, relay with a hidden IP address, no names or call details in logs | `scripts/e2e-call.ts` (emulators: fake camera, silent microphone) | 11/11 |
 | Calls in awkward moments: ringing over an open menu, answering while recording a voice note, Wi-Fi to mobile data and back | `scripts/e2e-call2.ts` | 3/3 |
+| Version 0.4.1: own dialling tone and ringtone (`scripts/art/sounds.py`). Both repeat until the call is answered or ends, then stop | output level measured on an emulator; `scripts/e2e-call.ts` 11/11 on the published file. The other device scripts last ran on 0.4.0 | passed |
 | Call screen complete about 0.17 s after the tap. Video arrives at about 8.5 pictures a second, the same as the emulator's fake camera makes by itself (8.6) | film and frame times, one run each | measured |
 | Release build: 79 MB APK (65 MB before calls) (arm64), 16 KB aligned, refuses non-https server when `SOTTO_RELEASE=1`, colour contrast at least 4.5:1 | build tools and scripts | passed |
 | One real Android phone (model not recorded) with an emulator, over Wi-Fi: sign-up, contact request, text both ways, photo from the in-app camera, 6-second voice note played in full, server copies deleted | by hand, `scripts/phone.sh` | passed |
@@ -41,6 +42,7 @@ The 30-day expiry was tested by changing timestamps, not by waiting.
 - The app lock switch could not be reached with a screen reader.
 - Found by the owner on a real phone: voice notes stayed silent on vibrate after recording one, a pale bar behind the navigation buttons, and a gap above the keyboard.
 - Found by the owner on a real phone: the app did not feel smooth. The test phones had animations switched off, which hid it. A chat opened empty and then jumped, messages jumped after the keyboard, each letter and each send redrew the whole chat, and every voice note in view loaded a player. A reused row could also play another message's voice note.
+- Found by the owner on a real phone (0.4.0): the dialling tone sounded only once. The library's tone plays a single time by design.
 - After the redesign: the keyboard covered the sign-in button, the recording meter froze, some avatars had no colour, and holding a link opened it instead of the menu.
 
 - Calls (0.4): Mute pressed before the line was open only looked muted. A phone with a wrong clock did not ring. A call whose sending seemed to fail could keep ringing. After an app was closed during a call, calling again was refused as busy. A voice and a video call at the same moment could turn on a camera.
