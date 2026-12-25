@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><!-- The README diagram. Render at 1600x760. -->
+<style>
+@font-face{font-family:F;font-weight:400;src:url(../../../node_modules/@expo-google-fonts/figtree/400Regular/Figtree_400Regular.ttf)}
+@font-face{font-family:F;font-weight:600;src:url(../../../node_modules/@expo-google-fonts/figtree/600SemiBold/Figtree_600SemiBold.ttf)}
+@font-face{font-family:F;font-weight:700;src:url(../../../node_modules/@expo-google-fonts/figtree/700Bold/Figtree_700Bold.ttf)}
+*{margin:0;box-sizing:border-box}body{width:1600px;height:760px;overflow:hidden;background:radial-gradient(700px 500px at 100% 0,#43235f 0,transparent 70%),radial-gradient(700px 500px at 0 100%,#5a2a33 0,transparent 70%),#0c0a14}
+text{font-family:F;fill:#f6f2ff}.h{font-size:32px;font-weight:700}.s{font-size:24px;fill:#c9c0dc}.l{font-size:24px;font-weight:600}
+</style>
+<svg width="1600" height="760" viewBox="0 0 1600 760" fill="none">
+<defs><linearGradient id="g" x1="0" x2="1" y2="1"><stop stop-color="#ffc062"/><stop offset="1" stop-color="#ff8a70"/></linearGradient>
+<marker id="o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" stroke="#ffb066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<marker id="m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" stroke="#5fe0c5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<g id="lock"><rect x="-15" y="-4" width="30" height="24" rx="6" fill="#5fe0c5"/><path d="M-9-4v-7a9 9 0 0 1 18 0v7" stroke="#5fe0c5" stroke-width="5"/></g></defs>
+<g id="p"><rect x="70" y="90" width="300" height="470" rx="44" fill="#191527" stroke="#4a4163" stroke-width="4"/><rect x="165" y="150" width="110" height="110" rx="36" fill="url(#g)"/></g>
+<text x="220" y="222" text-anchor="middle" style="font-size:52px;font-weight:700;fill:#2a1420">M</text><text class="h" x="220" y="318" text-anchor="middle">Maya’s phone</text>
+<use href="#p" x="1160"/><text x="1380" y="222" text-anchor="middle" style="font-size:52px;font-weight:700;fill:#2a1420">L</text><text class="h" x="1380" y="318" text-anchor="middle">Leo’s phone</text>
+<g class="s" text-anchor="middle"><text class="s" x="220" y="380">Private keys</text><text class="s" x="220" y="422">Chats and photos</text><text class="s" x="220" y="464">Stored encrypted</text><text class="s" x="1380" y="380">Private keys</text><text class="s" x="1380" y="422">Chats and photos</text><text class="s" x="1380" y="464">Stored encrypted</text></g>
+<rect x="610" y="60" width="380" height="500" rx="36" fill="#14111f" stroke="#4a4163" stroke-width="3" stroke-dasharray="10 10"/>
+<text class="h" x="800" y="120" text-anchor="middle">Server</text><text class="s" x="800" y="156" text-anchor="middle">can’t read what is inside</text>
+<g><rect x="646" y="194" width="308" height="150" rx="26" fill="#241f36"/><use href="#lock" x="690" y="266"/><text class="l" x="726" y="262">Message queue</text><text class="s" x="726" y="298">deleted on delivery</text></g>
+<g><rect x="646" y="374" width="308" height="150" rx="26" fill="#241f36"/><use href="#lock" x="690" y="446"/><text class="l" x="726" y="442">File storage</text><text class="s" x="726" y="478">deleted on delivery</text></g>
+<g stroke="#ffb066" stroke-width="4" marker-end="url(#o)"><path d="M384 269H630" marker-end="url(#o)"/><path d="M384 449H630" marker-end="url(#o)"/><path d="M968 269H1214" marker-end="url(#o)"/><path d="M968 449H1214" marker-end="url(#o)"/></g>
+<g text-anchor="middle"><text class="l" x="496" y="246">Locked message</text><text class="l" x="496" y="426">Locked file</text><text class="l" x="1096" y="246">Opened by Leo</text><text class="l" x="1096" y="426">Opened by Leo</text></g>
+<path d="M220 576V620Q220 660 260 660H1340Q1380 660 1380 620V576" stroke="#5fe0c5" stroke-width="4" stroke-dasharray="4 12" stroke-linecap="round" marker-start="url(#m)" marker-end="url(#m)"/>
+<rect x="500" y="630" width="600" height="60" rx="30" fill="#17342f"/><text class="l" x="800" y="669" text-anchor="middle">Encrypted call, direct or through a relay</text>
+</svg>

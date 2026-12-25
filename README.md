@@ -38,19 +38,7 @@
 
 ## How it works
 
-```mermaid
-flowchart LR
-  A["📱 Maya's phone<br/>keys · chats · photos"]
-  B["📱 Leo's phone<br/>keys · chats · photos"]
-  subgraph S["Server: sees only locked data"]
-    direction TB
-    Q["Message queue<br/>deleted on delivery"]
-    F["File storage<br/>deleted on delivery"]
-  end
-  A -- "encrypted message" --> Q --> B
-  A -- "encrypted file" --> F --> B
-  A <-. "encrypted call, direct or through a relay" .-> B
-```
+<p align="center"><img src="docs/images/how-it-works.png" alt="Messages and files are locked on Maya's phone, pass through a server that cannot read them, and are opened on Leo's phone. The server deletes each one on delivery. Calls are encrypted between the two phones, directly or through a relay."></p>
 
 | | How Sotto handles it |
 |---|---|
