@@ -18,8 +18,8 @@ Play signs the app with its own key, so the test version must be removed first a
 ## Free start from home, through Cloudflare
 `bash infra/home/setup.sh` puts the server on this computer on the internet, with the accounts it already has. It needs a domain on Cloudflare. The computer must stay on and awake.
 1. **Tunnel** (Networking, Tunnels): create one and copy its token. Add a published application: a one-level name such as `sotto.example.com`, service `http://server:8080`. The free certificate does not cover deeper names.
-2. **R2**: create a private bucket with a lifecycle rule that deletes objects after 31 days, and an API token with read and write access to that bucket only. Cloudflare's free terms do not allow videos through the tunnel, so files go to R2 directly. Free up to 10 GB; needs a payment method.
-3. **Realtime, TURN Server**: create a key. Free up to 1,000 GB a month.
+2. **Backblaze B2**: create a private bucket with the lifecycle setting “Keep only the last version”, and an application key for that bucket only, with read and write access. 10 GB free, no card. Cloudflare's free terms do not allow videos through the tunnel, so files go to B2 directly. B2 keeps old versions; `S3_VERSIONED=1` makes the server delete all of them.
+3. **ExpressTURN**: a free account, 1,000 GB a month. Its free plan has one fixed username and password, which every signed-in phone receives. Cloudflare's relay (`CF_TURN_KEY_ID`, `CF_TURN_TOKEN`) gives short-lived access instead, but may need a payment method.
 4. **Gmail** account used only for Sotto, with an app password, for sign-in codes.
 Turn on “Only invited people” first. Files that were still waiting on the old storage are not moved.
 

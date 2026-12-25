@@ -15,7 +15,9 @@ export async function relayAccess(c: Config, fetchFn: typeof fetch = fetch): Pro
     return { iceServers: iceServers.flatMap((s) => (s.username && s.credential ? [{ urls: s.urls, username: s.username, credential: s.credential }] : [])) };
   }
   if (!c.TURN_URLS) return { iceServers: [] };
+  const urls = c.TURN_URLS.split(',').map((u) => u.trim());
+  if (c.TURN_USERNAME) return { iceServers: [{ urls, username: c.TURN_USERNAME, credential: c.TURN_PASSWORD }] };
   // coturn's shared-secret scheme, with a random name.
   const username = `${Math.floor(Date.now() / 1000) + TTL}:${randomBytes(9).toString('base64url')}`;
-  return { iceServers: [{ urls: c.TURN_URLS.split(',').map((u) => u.trim()), username, credential: createHmac('sha1', c.TURN_SECRET).update(username).digest('base64') }] };
+  return { iceServers: [{ urls, username, credential: createHmac('sha1', c.TURN_SECRET).update(username).digest('base64') }] };
 }

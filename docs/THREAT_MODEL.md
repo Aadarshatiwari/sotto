@@ -52,8 +52,9 @@ when a contact's name changes. Safety numbers stay the same. A name alone never 
 
 **With the Cloudflare setup (`infra/home`)** Cloudflare ends the https connection. It can then see what the server sees while
 operating, including IP addresses, usernames, the email address and code at sign-in, and session tokens: whoever controls it could act as
-a signed-in phone towards the server, but still not read messages, files or calls. R2 holds the waiting encrypted files, and
-Cloudflare's call relay sees what coturn would. Google sees the addresses that sign-in codes are sent to.
+a signed-in phone towards the server, but still not read messages, files or calls. Backblaze holds the waiting encrypted files
+and sees who fetches them by IP address. ExpressTURN relays calls and sees what coturn would. Its free plan has one password for all: any
+signed-in user could use up its traffic, but not listen to calls. Google sees the addresses that sign-in codes are sent to.
 
 **Never sent to it:** plaintext, file names, captions, thumbnails, file keys, private keys or safety-number
 results. It is not told which messages are receipts or reactions, though timing and size may suggest it.

@@ -1,6 +1,6 @@
 import {
   AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CreateBucketCommand, CreateMultipartUploadCommand,
-  DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, S3Client, UploadPartCommand,
+  DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, ListObjectVersionsCommand, S3Client, UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Config } from './config.ts';
@@ -11,6 +11,7 @@ export class Storage {
   private inner: S3Client;
   private signer: S3Client;
   private bucket: string;
+  private versions: boolean;
   constructor(c: Config) {
     const base = {
       region: c.S3_REGION, forcePathStyle: true,
@@ -19,7 +20,7 @@ export class Storage {
     } as const;
     this.inner = new S3Client({ ...base, endpoint: c.S3_ENDPOINT });
     this.signer = new S3Client({ ...base, endpoint: c.S3_PUBLIC_ENDPOINT });
-    this.bucket = c.S3_BUCKET;
+    this.bucket = c.S3_BUCKET; this.versions = c.S3_VERSIONED === '1';
   }
   async init(): Promise<void> {
     for (let i = 0; ; i++) {
@@ -63,6 +64,12 @@ export class Storage {
         const err = e as { name?: string; $metadata?: { httpStatusCode?: number } };
         if (err.name !== 'NoSuchUpload' && err.$metadata?.httpStatusCode !== 404) throw e;
       });
+    }
+    // Storage that keeps versions, as Backblaze B2 always does, only hides a file on a plain delete. Every version must go.
+    if (this.versions) {
+      const r = await this.inner.send(new ListObjectVersionsCommand({ Bucket: this.bucket, Prefix: key }));
+      for (const v of [...(r.Versions ?? []), ...(r.DeleteMarkers ?? [])]) if (v.Key === key && v.VersionId) await this.inner.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key, VersionId: v.VersionId }));
+      return;
     }
     await this.inner.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }

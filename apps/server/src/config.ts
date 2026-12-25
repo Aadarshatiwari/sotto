@@ -10,12 +10,17 @@ const schema = z.object({
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(16),
   S3_BUCKET: z.string().min(3),
+  /** 1 for storage that keeps old versions: deleting then removes each of them. */
+  S3_VERSIONED: z.enum(['0', '1']).default('0'),
   SMTP_URL: z.string().min(1),
   MAIL_FROM: z.string().default('no-reply@localhost'),
   EMAIL_PEPPER: z.string().min(32),
   /** Relay for calls between phones that cannot reach each other. Comma-separated turn: or turns: addresses. */
   TURN_URLS: z.string().default(''),
   TURN_SECRET: z.string().default(''),
+  /** For a hosted relay with one fixed account instead of a shared secret. */
+  TURN_USERNAME: z.string().default(''),
+  TURN_PASSWORD: z.string().default(''),
   /** Cloudflare's relay, used instead when set. */
   CF_TURN_KEY_ID: z.string().regex(/^[0-9a-f]*$/).default(''),
   CF_TURN_TOKEN: z.string().default(''),
@@ -31,7 +36,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // Report names only: values may be secrets.
   if (!parsed.success) throw new Error('Invalid configuration: ' + parsed.error.issues.map((i) => i.path.join('.')).join(', '));
   const c = parsed.data;
-  if (c.TURN_URLS && c.TURN_SECRET.length < 32) throw new Error('TURN_SECRET must have at least 32 characters');
+  if (c.TURN_USERNAME && !c.TURN_PASSWORD) throw new Error('TURN_PASSWORD is missing');
+  if (c.TURN_URLS && !c.TURN_USERNAME && c.TURN_SECRET.length < 32) throw new Error('TURN_SECRET must have at least 32 characters');
   if (c.CF_TURN_KEY_ID && c.CF_TURN_TOKEN.length < 32) throw new Error('CF_TURN_TOKEN is missing');
   if (c.NODE_ENV === 'production') {
     if (!c.S3_PUBLIC_ENDPOINT.startsWith('https://')) throw new Error('S3_PUBLIC_ENDPOINT must use https in production');

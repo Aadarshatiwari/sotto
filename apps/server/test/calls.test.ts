@@ -31,3 +31,7 @@ test('Cloudflare relay: the key stays on the server, and phones get only the sho
   expect(seen[0]!.url).toContain('/keys/ab12/'); expect(JSON.parse(String(seen[0]!.init.body))).toEqual({ ttl: 21600 }); // says nothing about who calls
   await expect(relayAccess(c, reply({}, 403))).rejects.toThrow('403');
 });
+test('a hosted relay with a fixed account', async () => {
+  const c = { ...w.config, TURN_URLS: 'turn:relay.test:3478?transport=udp,turn:relay.test:3478?transport=tcp', TURN_USERNAME: 'u', TURN_PASSWORD: 'p' };
+  expect(await relayAccess(c)).toEqual({ iceServers: [{ urls: ['turn:relay.test:3478?transport=udp', 'turn:relay.test:3478?transport=tcp'], username: 'u', credential: 'p' }] });
+});

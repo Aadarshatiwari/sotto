@@ -8,23 +8,26 @@ hide() { local v; while :; do read -rsp "$2 (hidden): " v; echo; v="$(printf %s 
 if [ ! -f "$F" ]; then
   ask HOST "1/5  Sotto's address, for example sotto.example.com" '^[a-z0-9-]+(\.[a-z0-9-]+)+$'
   hide TOKEN "2/5  Tunnel token (the long text starting with eyJ)" '^eyJ[A-Za-z0-9+/=_-]{80,}$'
-  ask ENDPOINT "3/5  R2: S3 API address" '^https://[0-9a-f]{32}(\.[a-z]+)?\.r2\.cloudflarestorage\.com/?$'
-  ask BUCKET "     R2: bucket name" '^[a-z0-9-]{3,63}$'
-  ask R2ID "     R2: Access Key ID" '^[0-9a-f]{32}$'
-  hide R2KEY "     R2: Secret Access Key" '^[0-9a-f]{64}$'
-  ask TURNID "4/5  Calls: TURN key ID" '^[0-9a-f]{32}$'
-  hide TURNKEY "     Calls: TURN key secret" '^[A-Za-z0-9_-]{32,}$'
+  ask ENDPOINT "3/5  Backblaze: bucket's Endpoint (s3....backblazeb2.com)" '^(https://)?s3\.[a-z0-9-]+\.backblazeb2\.com/?$'; ENDPOINT="${ENDPOINT#https://}"; ENDPOINT="${ENDPOINT%/}"; REGION="${ENDPOINT#s3.}"; REGION="${REGION%%.*}"
+  ask BUCKET "     Backblaze: bucket name" '^[A-Za-z0-9-]{6,63}$'
+  ask KEYID "     Backblaze: keyID" '^[0-9A-Za-z]{12,40}$'
+  hide KEY "     Backblaze: applicationKey" '^[A-Za-z0-9+/=_-]{20,80}$'
+  ask TURN "4/5  ExpressTURN: server with port, for example relay1.expressturn.com:3478" '^[a-z0-9.-]+:[0-9]{2,5}$'
+  ask TURNUSER "     ExpressTURN: username" '^[A-Za-z0-9._=+/-]{4,}$'
+  hide TURNPASS "     ExpressTURN: password" '^[A-Za-z0-9._=+/-]{4,}$'
   ask MAIL "5/5  Gmail address used only for Sotto" '^[A-Za-z0-9._-]+@gmail\.com$'
   hide PASS "     Its app password (16 letters)" '^[a-z]{16}$'
   (umask 077; cat > "$F" <<V
 HOST=$HOST
 TUNNEL_TOKEN=$TOKEN
-R2_ENDPOINT=${ENDPOINT%/}
-R2_BUCKET=$BUCKET
-R2_ACCESS_KEY=$R2ID
-R2_SECRET_KEY=$R2KEY
-CF_TURN_KEY_ID=$TURNID
-CF_TURN_TOKEN=$TURNKEY
+B2_ENDPOINT=https://$ENDPOINT
+B2_REGION=$REGION
+B2_BUCKET=$BUCKET
+B2_KEY_ID=$KEYID
+B2_KEY=$KEY
+TURN_SERVER=$TURN
+TURN_USERNAME=$TURNUSER
+TURN_PASSWORD=$TURNPASS
 SMTP_URL=smtps://${MAIL/@/%40}:$PASS@smtp.gmail.com:465
 MAIL_FROM=Sotto <$MAIL>
 V
