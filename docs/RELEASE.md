@@ -23,6 +23,7 @@ Play signs the app with its own key, so the test version must be removed first a
 4. **Gmail** account used only for Sotto, with an app password, for sign-in codes.
 
 To keep the owner's own domain out of links and out of the app, `infra/home/front` is a small Cloudflare Worker with a free `workers.dev` address that passes everything on. It needs two secrets: `ORIGIN` (the tunnel's https address) and `FRONT_SECRET` (the same value as in `infra/home/.env`). `node scripts/split-app.ts <file.apk> <version> <folder>/public` prepares the app for its `/download`, so that app downloads do not use up Backblaze's free traffic (about three times what is stored). Without the forwarder, `node scripts/publish-app.ts <file.apk> <version>` puts the app behind the server's own `/download`; check the file first with `python3 -I scripts/find-in-app.py <file.apk> <word>`.
+`node scripts/build-site.ts <folder>/public <https address> <contact email>` adds Sotto's website (`infra/home/front/site`): introduction, install steps, privacy policy, rules and account deletion, the last three of which Google Play asks for. It has no web chat. Google's own badge may be used only once the app is in the store.
 Turn on “Only invited people” first. Files that were still waiting on the old storage are not moved.
 
 ## Server
