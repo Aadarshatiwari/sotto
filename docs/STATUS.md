@@ -50,6 +50,7 @@ The 30-day expiry was tested by changing timestamps, not by waiting.
 - The chat list could hide the newest chat above the top edge, and new contacts without messages were last.
 
 ## Implemented but not verified
+- The internet server (`infra/prod`). Tried once on a Mac with its own test certificates: https, live connection, message, a 12 MB file, refusal of unsigned links, and the relay (own address allowed, private networks and wrong passwords refused). **Not yet run on a real server**: `setup.sh`, real certificates, Gmail, the machine's firewall and the nightly backup.
 - Calls on real phones: sound, echo, real cameras, headphones and Bluetooth, battery, and smoothness at 30 pictures a second.
 - **Calls ring only while Sotto is open.** Android cuts a background app's network after about 5 seconds, so ringing needs Firebase push. Calls outside the home network also need a public relay.
 - A GIF forwarded with the keyboard open was once hidden behind it. The fix is reasoned: the fault did not come back in 8 tries without it.

@@ -9,6 +9,12 @@ Nothing here has been done yet unless [STATUS.md](STATUS.md) says so. Steps mark
 4. **Owner:** publish a privacy policy, terms and an abuse contact. Section 3 of the threat model lists what the server sees.
 5. Test on several real phones, including an older one and one from a maker with strict battery limits.
 
+## Chosen plan (25 December 2026)
+Private testing for invited people, for the price of the Play Console account only: Play **internal testing** (up to 100 testers by email), one Oracle Always Free
+machine (Ubuntu, Arm), DuckDNS, a Gmail account used only for sign-in codes, Firebase. On the machine: `sudo bash infra/prod/setup.sh <name>.duckdns.org`.
+Open TCP 80, 443, 3478 and UDP 3478, 49160-49400 in Oracle's own network rules first. The setup covers points 1, 2, 6, 7 and 8 below and the call relay.
+Play signs the app with its own key, so the test version must be removed first and its chats are lost.
+
 ## Server
 1. Run `apps/server/Dockerfile` behind a reverse proxy that ends TLS and passes WebSockets. The server itself speaks plain HTTP and must not be reachable directly.
 2. Set `NODE_ENV=production`, `TRUST_PROXY_HOPS` (exact number of proxies) and the variables in `infra/.env.example`. `S3_PUBLIC_ENDPOINT` must be https. Production refuses to start otherwise.
