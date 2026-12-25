@@ -146,3 +146,8 @@ test('a chat remembers when the contact was added, not when it was last checked'
   a.contacts = [{ ...a.contacts[0]!, state: 'outgoing' }]; await a.sync(); a.now += 60_000; const accepted = a.now;
   a.contacts = [{ ...a.contacts[0]!, state: 'accepted' }]; await a.sync(); expect(await since()).toBe(accepted); a.now += 60_000; await a.sync(); expect(await since()).toBe(accepted);
 });
+test('when a contact changes their username the chat stays and says so once', async () => {
+  const { a, b } = await pair(); await a.engine.sendText(b.id, 'hi'); await a.sync(); a.contacts = [{ ...a.contacts[0]!, username: 'prince' }]; await a.sync(); await a.sync();
+  expect((await a.db.all<{ username: string }>('SELECT username FROM chats')).map((c) => c.username)).toEqual(['prince']);
+  const m = await a.db.all<{ kind: string; text: string; read: number }>('SELECT kind, text, read FROM messages'); expect(m.map((x) => x.kind).sort()).toEqual(['msg', 'renamed']); expect(JSON.parse(m.find((x) => x.kind === 'renamed')!.text)).toEqual(['bob', 'prince']); expect(m.every((x) => x.read === 1)).toBe(true);
+});

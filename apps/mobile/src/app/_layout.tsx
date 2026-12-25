@@ -37,7 +37,7 @@ export default function Layout() {
       : phase === 'ready' && lock && !open ? <Locked onOpen={() => setOpen(true)} />
       : <View style={{ flex: 1 }}><CallBar />{/* Measures from below the bar, so screens leave no second gap for the clock. */}<SafeAreaProvider style={{ flex: 1 }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, animation: 'ios_from_right' }}>
           <Stack.Protected guard={phase === 'ready'}>{/* Every private screen must be listed: a route that is not listed here is reachable while signed out. */}
-            <Stack.Screen name="index" />{['add', 'signin', 'settings', 'storage', 'background', 'chat/[peer]', 'contact/[peer]', 'verify/[peer]'].map((n) => <Stack.Screen key={n} name={n} />)}<Stack.Screen name="photo/[id]" options={{ animation: 'fade' }} /></Stack.Protected>
+            <Stack.Screen name="index" />{['add', 'signin', 'settings', 'members', 'storage', 'background', 'chat/[peer]', 'contact/[peer]', 'verify/[peer]'].map((n) => <Stack.Screen key={n} name={n} />)}<Stack.Screen name="photo/[id]" options={{ animation: 'fade' }} /></Stack.Protected>
           <Stack.Protected guard={phase === 'signedOut'}><Stack.Screen name="welcome" /></Stack.Protected>
         </Stack></SafeAreaProvider></View>}
   {!(phase === 'ready' && lock && !open) && <><CallHost /><DialogHost /></>}</ThemeProvider></KeyboardProvider></SafeAreaProvider></GestureHandlerRootView>;

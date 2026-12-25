@@ -8,8 +8,8 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 
 | What | How | Result |
 |---|---|---|
-| Server: accounts, isolation between users, keys, delivery, media deletion, blocking, rate limits, leak scan, short-lived relay access for calls | `npm test -w @sotto/server` (real PostgreSQL, SeaweedFS, libsignal clients) | 34/34 |
-| App logic: queue, crashes, retries, hostile content, timers, transfers, call logic | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto, a stand-in server and stand-in call media** | 47/47 |
+| Server: accounts, isolation between users, keys, delivery, media deletion, blocking, rate limits, leak scan, short-lived relay access for calls, owner's list and invites | `npm test -w @sotto/server` (real PostgreSQL, SeaweedFS, libsignal clients) | 41/41 |
+| App logic: queue, crashes, retries, hostile content, timers, transfers, call logic | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto, a stand-in server and stand-in call media** | 48/48 |
 | Encryption on Android: tampering, replay, order, key change, file encryption, video conversion | `:secure-core:connectedDebugAndroidTest` (real libsignal, SQLCipher, libsodium) | 19/19 |
 | Text: sign-up, requests, offline both ways, read state, safety numbers, delete for everyone, scans of server, phone files and logs | `scripts/e2e.ts` | 14/14 |
 | Photo, video, voice note; GPS and description removed from a photo; server copy deleted; photo opens offline after a restart; voice note plays on vibrate | `scripts/e2e-media.ts` | 7/7 |
@@ -22,6 +22,7 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 | Version 0.3 look: brighter colours, new icon, row of recent people, message animation. Scrolling a chat of 110 messages: 3% late frames, 4% in version 0.2 (one run each, emulator only) | `scripts/smooth.ts`; screens checked by eye in both themes | passed |
 | Version 0.4 calls: voice, video, camera off, on and flip, decline, giving up, chat during a call, call kept in the background, relay with a hidden IP address, no names or call details in logs | `scripts/e2e-call.ts` (emulators: fake camera, silent microphone) | 11/11 |
 | Calls in awkward moments: ringing over an open menu, answering while recording a voice note, Wi-Fi to mobile data and back | `scripts/e2e-call2.ts` | 3/3 |
+| Version 0.5: the owner sees who joined, invite code, removing a person; others don’t see it; changing a username | `scripts/e2e-owner.ts` | 8/8 |
 | Version 0.4.1: own dialling tone and ringtone (`scripts/art/sounds.py`). Both repeat until the call is answered or ends, then stop | output level measured on an emulator; `scripts/e2e-call.ts` 11/11 on the published file. The other device scripts last ran on 0.4.0 | passed |
 | Call screen complete about 0.17 s after the tap. Video arrives at about 8.5 pictures a second, the same as the emulator's fake camera makes by itself (8.6) | film and frame times, one run each | measured |
 | Release build: 79 MB APK (65 MB before calls) (arm64), 16 KB aligned, refuses non-https server when `SOTTO_RELEASE=1`, colour contrast at least 4.5:1 | build tools and scripts | passed |

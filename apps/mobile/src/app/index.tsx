@@ -15,7 +15,7 @@ import { Logo } from '../ui/Logo.tsx';
 
 type Item = Chat & Partial<Pick<Msg, 'text' | 'at' | 'mine'>> & { mid: string | null; mkind: Msg['kind'] | null; mstate: Msg['state'] | null; akind: string | null; unread: number };
 const FILE: Record<string, [Icon, string]> = { photo: ['image', 'Photo'], gif: ['happy', 'GIF'], video: ['videocam', 'Video'], document: ['document', 'Document'], voice: ['mic', 'Voice note'] };
-export const preview = (m: { mkind: Msg['kind'] | null; text?: string | null; mine?: number; akind: string | null }) => m.mkind === 'deleted' ? 'Message deleted' : m.mkind === 'unreadable' ? 'Waiting for this message' : m.mkind === 'key_changed' ? 'Security key changed' : m.mkind === 'timer' ? 'Message timer changed' : m.mkind === 'call' ? callText(m.text ?? '', !!m.mine) : m.text || FILE[m.akind ?? '']?.[1] || 'Say hello';
+export const preview = (m: { mkind: Msg['kind'] | null; text?: string | null; mine?: number; akind: string | null }) => m.mkind === 'deleted' ? 'Message deleted' : m.mkind === 'unreadable' ? 'Waiting for this message' : m.mkind === 'key_changed' ? 'Security key changed' : m.mkind === 'timer' ? 'Message timer changed' : m.mkind === 'renamed' ? 'Username changed' : m.mkind === 'call' ? callText(m.text ?? '', !!m.mine) : m.text || FILE[m.akind ?? '']?.[1] || 'Say hello';
 
 export default function Chats() {
   const t = useTheme(); const [find, setFind] = useState('');

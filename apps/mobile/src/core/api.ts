@@ -1,4 +1,4 @@
-import type { Contact, Envelope, IceServers, KeyUpload, PreKeyBundle, Register, SendMessage } from '@sotto/protocol';
+import type { Contact, Envelope, IceServers, KeyUpload, OwnerView, PreKeyBundle, Register, SendMessage } from '@sotto/protocol';
 
 export class HttpError extends Error {
   status: number; code: string;
@@ -42,7 +42,7 @@ export class HttpApi implements Api {
     return data as T;
   }
   startEmail(email: string) { return this.call<null>('POST', '/v1/auth/email/start', { email }); }
-  verifyEmail(email: string, code: string) { return this.call<{ setupToken: string; username: string | null }>('POST', '/v1/auth/email/verify', { email, code }); }
+  verifyEmail(email: string, code: string) { return this.call<{ setupToken: string; username: string | null; invite?: boolean }>('POST', '/v1/auth/email/verify', { email, code }); }
   register(r: Register) { return this.call<Registered>('POST', '/v1/accounts', r); }
   deleteAccount() { return this.call<null>('DELETE', '/v1/accounts/me'); }
   findUser(name: string) { return this.call<{ id: string; username: string }>('GET', `/v1/users/${encodeURIComponent(name)}`); }
@@ -52,6 +52,10 @@ export class HttpApi implements Api {
   block(id: string) { return this.call<null>('PUT', `/v1/blocks/${id}`); }
   unblock(id: string) { return this.call<null>('DELETE', `/v1/blocks/${id}`); }
   report(accountId: string, reason: string) { return this.call<null>('POST', '/v1/reports', { accountId, reason }); }
+  rename(username: string) { return this.call<null>('PUT', '/v1/accounts/me/username', { username }); }
+  ownerView() { return this.call<OwnerView>('GET', '/v1/owner'); }
+  setJoining(inviteOnly: boolean, newCode = false) { return this.call<OwnerView>('PUT', '/v1/owner/joining', { inviteOnly, newCode }); }
+  removePerson(id: string) { return this.call<OwnerView>('DELETE', `/v1/owner/people/${id}`); }
   iceServers() { return this.call<IceServers>('GET', '/v1/calls/ice'); }
   pushToken(token: string | null) { return this.call<null>('PUT', '/v1/push-token', { token }); }
   contacts() { return this.call<Contact[]>('GET', '/v1/contacts'); }

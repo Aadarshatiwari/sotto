@@ -35,7 +35,7 @@ export async function migrate(db: Db, exec: (sql: string) => Promise<void>): Pro
 export type Chat = { peer: string; username: string; nick: string | null; state: 'accepted' | 'incoming' | 'outgoing' | 'blocked' | 'removed'; ttl: number; paused: number; reset_at: number; since: number };
 export const nameOf = (c: { nick?: string | null; username: string }) => c.nick || c.username;
 export type MsgState = 'queued' | 'sent' | 'delivered' | 'read' | 'failed' | 'expired' | 'received';
-export type Msg = { id: string; peer: string; mine: number; kind: 'msg' | 'deleted' | 'unreadable' | 'key_changed' | 'timer' | 'call'; text: string; at: number; state: MsgState; reply_to: string | null; ttl: number; expires_at: number | null; read: number };
+export type Msg = { id: string; peer: string; mine: number; kind: 'msg' | 'deleted' | 'unreadable' | 'key_changed' | 'timer' | 'call' | 'renamed'; text: string; at: number; state: MsgState; reply_to: string | null; ttl: number; expires_at: number | null; read: number };
 /** What a call line in the chat says; stored as JSON in its text. `missed` also covers calls nobody has answered yet. */
 export type CallInfo = { video: boolean; end: 'missed' | 'unanswered' | 'declined' | 'busy' | 'failed' | 'done'; sec: number };
 export const callInfo = (text: string): CallInfo => { try { const c = JSON.parse(text) as CallInfo; return { video: !!c.video, end: c.end, sec: Number(c.sec) || 0 }; } catch { return { video: false, end: 'missed', sec: 0 }; } };

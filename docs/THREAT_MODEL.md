@@ -34,12 +34,21 @@ Status: built (24 December 2026). [STATUS.md](STATUS.md) says which claims were 
 - For each waiting message: sender, recipient, time, encryption message type, a random message ID and padded size
 - For each waiting file: owner, recipient, time, size and whether it was downloaded
 - Session creation and last-used times
+- Which account is the owner, whether joining needs an invite, and the current invite code in readable form
 
 **Seen while operating**
 - IP address, app version, and when a user is connected
 - The email address at sign-in, while sending the code. The email provider sees it too
 - Who messages whom and when, even after the rows are deleted
 - Calls look like messages to it, but the timing and a request for relay access show that a call is likely. The relay (coturn) sees both IP addresses, the times and the amount of data
+
+**The owner** is one account, chosen on the server itself with `npm run owner` and never through the API. In the app it sees
+every username and joining date, can require an invite code, and can remove accounts. It does not see emails, contacts, who
+writes to whom, or any content. People are told this when they pick a username and in Settings. Whoever takes over the owner's
+email or unlocked phone gets the same powers. An invite code can be passed on: it limits who joins but does not prove who they are.
+
+**Usernames can change**, and an old one becomes free for others. A chat belongs to the account, not to the name, and shows a note
+when a contact's name changes. Safety numbers stay the same. A name alone never proves who someone is.
 
 **Never sent to it:** plaintext, file names, captions, thumbnails, file keys, private keys or safety-number
 results. It is not told which messages are receipts or reactions, though timing and size may suggest it.

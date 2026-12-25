@@ -16,6 +16,8 @@ Read `docs/PLAN.md` and `docs/THREAT_MODEL.md` before changing anything that tou
 - `scripts/e2e-call.ts <username on 5570> [contact on 5572]`: real voice and video calls through the local relay (coturn). A running call can't be read (its clock ticks), so the script taps by position and reads the chat afterwards.
 - `scripts/e2e-call2.ts <name shown on 5570> <name shown on 5572>`: calls in awkward moments (open menu, recording, network change). Run it after `e2e-call.ts`.
 - `scripts/phone.sh`: test on a real phone over Wi-Fi. It opens the server and storage ports to the network; `npm run up` closes them. It also leaves an APK that points to the Wi-Fi address, so rebuild before `npm run e2e`.
+- `npm run owner -- <username>`: makes that account the owner (Members screen, invite code). `scripts/e2e-owner.ts` tests it: the account on 5570 must be the owner while it runs.
+- `scripts/clear-test-accounts.ts [--list]`: deletes the accounts made by device tests, recognised by their test email. Run it after testing, or they fill the owner's list.
 - After changing server code run `npm run up` again, or the container keeps the old version.
 
 ## Security rules
@@ -24,7 +26,7 @@ Read `docs/PLAN.md` and `docs/THREAT_MODEL.md` before changing anything that tou
 3. Private keys never leave the device, enter JavaScript, or appear in logs or errors.
 4. Never open the message database unless `PRAGMA cipher_version` returns a value.
 5. Acknowledge only after a verified, durable local save.
-6. Every server query is scoped to the authenticated device or account.
+6. Every server query is scoped to the authenticated device or account. The only exception is `/v1/owner`: it checks the owner mark first and returns only usernames, ids and joining dates.
 7. Validate all input, including decrypted content: a contact can be malicious.
 8. Push payloads and notifications carry no text, names or identifiers.
 9. No secrets in Git, no sensitive data in logs, TLS in production.

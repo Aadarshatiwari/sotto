@@ -20,6 +20,9 @@ Nothing here has been done yet unless [STATUS.md](STATUS.md) says so. Steps mark
 8. Turn off or shorten request logs at the proxy and host, which record IP addresses.
 9. Use a real mail provider for `SMTP_URL` and set `MAIL_FROM`.
 
+## Owner
+After the owner has signed up, set the mark in the production database as `scripts/owner.ts` does locally. Then turn on “Only invited people” in Settings, Members, before sharing the address.
+
 ## Call relay
 Without a relay, calls fail between many mobile networks. Run coturn on its own host with a public IP address.
 1. Set `TURN_URLS` (for example `turn:calls.example.com:3478?transport=udp,turns:calls.example.com:5349?transport=tcp`) and the same long random `TURN_SECRET` for the server and coturn.

@@ -84,11 +84,16 @@ export function boot(): Promise<void> {
   return booting;
 }
 /** Also used to sign in again on the same phone: the identity already exists then, so history and safety numbers stay. */
-export async function finishSignUp(setupToken: string, username?: string): Promise<void> {
+export async function finishSignUp(setupToken: string, username?: string, invite?: string): Promise<void> {
   const id = await core.createIdentity();
-  const me = await api.register({ setupToken, ...(username ? { username } : {}), registrationId: id.registrationId, identityKey: id.identityKey, keys: await core.generateKeys(100) });
+  const me = await api.register({ setupToken, ...(username ? { username } : {}), ...(invite ? { invite } : {}), registrationId: id.registrationId, identityKey: id.identityKey, keys: await core.generateKeys(100) });
   await core.setSecret('account_id', me.accountId); await core.setSecret('me', JSON.stringify(me));
   await openDb(); set({ me, phase: 'ready', signedOutRemotely: false, net: 'connecting' }); start();
+}
+/** Contacts keep the chat: people are known by their account, not by their name. */
+export async function rename(username: string): Promise<void> {
+  await api.rename(username); if (!state.me) return;
+  const me = { ...state.me, username }; await core.setSecret('me', JSON.stringify(me)); set({ me });
 }
 /** The server no longer accepts this phone. History stays readable. */
 async function signedOut() { stop(); set({ signedOutRemotely: true, net: 'offline' }); }

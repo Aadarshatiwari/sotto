@@ -8,11 +8,11 @@ const FONT: [string, number][] = [['400Regular', 400], ['500Medium', 500], ['600
 const font = (n: string) => `../../node_modules/@expo-google-fonts/figtree/${n}/Figtree_${n}.ttf`;
 
 const config: ExpoConfig = {
-  name: 'Sotto', slug: 'sotto', scheme: 'sotto', version: '0.4.1',
+  name: 'Sotto', slug: 'sotto', scheme: 'sotto', version: '0.5.0',
   orientation: 'portrait', userInterfaceStyle: 'automatic', icon: './assets/icon.png', backgroundColor: '#0C0A14',
   ios: { bundleIdentifier: 'app.sotto.messenger', supportsTablet: false },
   android: {
-    package: 'app.sotto.messenger', permissions: ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.BLUETOOTH_CONNECT', 'android.permission.VIBRATE', 'android.permission.ACCESS_NETWORK_STATE'], versionCode: 6, allowBackup: false,
+    package: 'app.sotto.messenger', permissions: ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.BLUETOOTH_CONNECT', 'android.permission.VIBRATE', 'android.permission.ACCESS_NETWORK_STATE'], versionCode: 7, allowBackup: false,
     adaptiveIcon: { foregroundImage: './assets/icon-foreground.png', monochromeImage: './assets/icon-mono.png', backgroundImage: './assets/icon-background.png', backgroundColor: '#FF7068' },
     ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
     blockedPermissions: ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_AUDIO', 'android.permission.READ_MEDIA_VISUAL_USER_SELECTED', 'android.permission.ACCESS_MEDIA_LOCATION', 'android.permission.READ_EXTERNAL_STORAGE',

@@ -26,7 +26,7 @@ import { parts } from '../../ui/text.ts';
 const EMOJI = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const TOGETHER = 4 * 60_000;
 type Cell = { day: string } | { m: Line; first: boolean; last: boolean };
-const system = (l: Line) => l.kind === 'timer' || l.kind === 'key_changed' || l.kind === 'call';
+const system = (l: Line) => l.kind === 'timer' || l.kind === 'renamed' || l.kind === 'key_changed' || l.kind === 'call';
 /** Adds day marks and joins messages the same person sent close together. */
 function cells(lines: Line[]): Cell[] {
   const out: Cell[] = []; let d = '';

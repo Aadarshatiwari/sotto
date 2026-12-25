@@ -28,6 +28,9 @@ export type Deps = {
 const sha = (s: string) => createHash('sha256').update(s).digest();
 const token = () => randomBytes(32).toString('base64url');
 const buf = (s: string) => Buffer.from(s, 'base64');
+/** Eight characters without look-alikes (about 40 bits); guesses are rate-limited and need a verified email address each. */
+const inviteCode = () => Array.from({ length: 8 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[randomInt(31)]).join('');
+const plain = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 const MAX_PENDING_ENVELOPES = 5000;
 const MAX_PENDING_MEDIA_BYTES = 2 * 1024 ** 3;
 
@@ -159,7 +162,8 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
       await c.query("INSERT INTO setup_tokens VALUES ($1, $2, now() + interval '15 minutes')", [sha(setupToken), h]);
     });
     const acc = (await db.query('SELECT username FROM accounts WHERE email_hmac = $1', [h])).rows[0];
-    return { setupToken, username: acc?.username ?? null };
+    const { invite_only: invite } = (await db.query('SELECT invite_only FROM joining')).rows[0];
+    return { setupToken, username: acc?.username ?? null, invite: !acc && invite };
   });
 
   /** Creates the account, or moves an existing one to this device. The old device, its queue and sessions are removed. */
@@ -172,6 +176,8 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
       if (!st) throw new ApiError(401, 'setup_expired');
       let acc = (await c.query('SELECT id, username FROM accounts WHERE email_hmac = $1 FOR UPDATE', [st.email_hmac])).rows[0];
       if (!acc) {
+        const door = (await c.query('SELECT invite_only, code FROM joining FOR SHARE')).rows[0];
+        if (door.invite_only && (!door.code || !timingSafeEqual(sha(plain(b.invite ?? '')), sha(door.code)))) throw new ApiError(403, 'invite_required');
         if (!b.username) throw new ApiError(400, 'username_required');
         acc = (await c.query('INSERT INTO accounts (username, email_hmac) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING id, username', [b.username, st.email_hmac])).rows[0];
         if (!acc) throw new ApiError(409, 'username_taken');
@@ -205,11 +211,49 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
       sockets.get(req.auth.deviceId)?.close(4001, 'signed_out');
       return reply.code(204).send();
     });
+    a.put('/v1/accounts/me/username', { config: limit(5, '1 hour') }, async (req, reply) => {
+      const { username } = parse(P.rename, req.body);
+      const r = await db.query('UPDATE accounts SET username = $2 WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM accounts WHERE username = $2 AND id <> $1)', [req.auth.accountId, username])
+        .catch((e: { code?: string }) => { if (e.code === '23505') return { rowCount: 0 }; throw e; });
+      if (!r.rowCount) throw new ApiError(409, 'username_taken');
+      const { rows } = await db.query('SELECT CASE WHEN requester_id = $1 THEN addressee_id ELSE requester_id END id FROM contacts WHERE $1 IN (requester_id, addressee_id)', [req.auth.accountId]);
+      for (const f of rows) later(notify(f.id, 'contacts'));
+      return reply.code(204).send();
+    });
     a.delete('/v1/accounts/me', async (req, reply) => {
       await db.query('DELETE FROM accounts WHERE id = $1', [req.auth.accountId]);
       sockets.get(req.auth.deviceId)?.close(4001, 'signed_out');
       await drainStorage(db, storage);
       return reply.code(204).send();
+    });
+
+    // ---- For the owner of this server only. Everyone else gets the same answer as for a page that does not exist. ----
+    const owner = async (req: FastifyRequest) => { if (!(await db.query('SELECT 1 FROM accounts WHERE id = $1 AND owner', [req.auth.accountId])).rowCount) throw new ApiError(404, 'not_found'); };
+    const ownerView = async (): Promise<P.OwnerView> => {
+      const door = (await db.query('SELECT invite_only, code FROM joining')).rows[0];
+      const { rows } = await db.query('SELECT id, username, created_at FROM accounts ORDER BY created_at DESC, username');
+      return { inviteOnly: door.invite_only, code: door.invite_only ? door.code : null, people: rows.map((r) => ({ id: r.id, username: r.username, joined: r.created_at.getTime() })) };
+    };
+    a.get('/v1/owner', { config: limit(60) }, async (req) => { await owner(req); return ownerView(); });
+    a.put('/v1/owner/joining', { config: limit(30) }, async (req) => {
+      await owner(req); const b = parse(P.joining, req.body);
+      await db.query('UPDATE joining SET invite_only = $1, code = CASE WHEN $2 OR code IS NULL THEN $3 ELSE code END', [b.inviteOnly, !!b.newCode, inviteCode()]);
+      return ownerView();
+    });
+    /** Removes someone's account. The invite code changes too, or they could come straight back with it. */
+    a.delete('/v1/owner/people/:id', { config: limit(30) }, async (req) => {
+      await owner(req); const { id } = parse(P.idParam, req.params);
+      if (id === req.auth.accountId) throw new ApiError(400, 'bad_request');
+      const dev = await deviceOf(id);
+      const friends = (await db.query('SELECT CASE WHEN requester_id = $1 THEN addressee_id ELSE requester_id END id FROM contacts WHERE $1 IN (requester_id, addressee_id)', [id])).rows;
+      await tx(db, async (c) => {
+        if (!(await c.query('DELETE FROM accounts WHERE id = $1', [id])).rowCount) throw new ApiError(404, 'not_found');
+        await c.query('UPDATE joining SET code = $1', [inviteCode()]);
+      });
+      if (dev) sockets.get(dev.id)?.close(4001, 'signed_out');
+      for (const f of friends) later(notify(f.id, 'contacts'));
+      later(drainStorage(db, storage));
+      return ownerView();
     });
     a.put('/v1/push-token', async (req, reply) => {
       const { token: t } = parse(P.pushToken, req.body);

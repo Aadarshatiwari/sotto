@@ -200,6 +200,8 @@ every query is scoped to that session's device.
 - `POST /v1/auth/email/start`, `POST /v1/auth/email/verify`, `POST /v1/auth/logout`
 - `POST /v1/accounts` (username), `DELETE /v1/accounts/me`
 - `PUT /v1/keys`, `GET /v1/keys/count`, `GET /v1/keys/:accountId` (accepted contacts only)
+- `PUT /v1/accounts/me/username`
+- `GET /v1/owner`, `PUT /v1/owner/joining`, `DELETE /v1/owner/people/:id` (the owner only; 404 for everyone else)
 - `GET /v1/users/:username` (exact match only, strictly limited)
 - `POST /v1/contacts/requests`, `POST /v1/contacts/requests/:id/accept` or `/decline`, `GET /v1/contacts`
 - `PUT` or `DELETE /v1/blocks/:accountId`, `POST /v1/reports`

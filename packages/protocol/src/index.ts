@@ -30,6 +30,8 @@ export const emailVerify = z.object({ email: z.email().max(254), code: z.string(
 export const register = z.object({
   setupToken: z.string().min(20).max(100),
   username: username.optional(),
+  /** Needed for a new account when the owner lets in invited people only. */
+  invite: z.string().max(32).optional(),
   registrationId: z.number().int().min(1).max(16380),
   identityKey: b64(64),
   keys: keyUpload,
@@ -46,6 +48,7 @@ export const sendMessage = z.object({
 export type SendMessage = z.infer<typeof sendMessage>;
 export const ackMessages = z.object({ ids: z.array(z.uuid()).min(1).max(100) });
 export const contactRequest = z.object({ username });
+export const rename = z.object({ username });
 export const report = z.object({
   accountId: z.uuid(),
   reason: z.enum(['spam', 'harassment', 'impersonation', 'illegal', 'other']),
@@ -60,6 +63,9 @@ export const completeMedia = z.object({
 });
 export const pushToken = z.object({ token: z.string().min(1).max(4096).nullable() });
 export const idParam = z.object({ id: z.uuid() });
+export const joining = z.object({ inviteOnly: z.boolean(), newCode: z.boolean().optional() });
+/** What the owner sees. Nothing about who writes to whom. joined is in milliseconds. */
+export type OwnerView = { inviteOnly: boolean; code: string | null; people: { id: string; username: string; joined: number }[] };
 
 /** Hint sent over the WebSocket. Carries no data: the client fetches over HTTP. */
 export type WsHint = { t: 'sync'; what: 'messages' | 'contacts' | 'keys' };

@@ -33,9 +33,9 @@ function useTaps(twice?: () => void, once?: () => void) {
 }
 
 function System({ m }: { m: Line }) {
-  const t = useTheme(); const timer = m.kind === 'timer';
-  const text = timer ? `${m.mine ? 'You' : 'They'} ${Number(m.text) ? `set messages to disappear after ${ttlName(Number(m.text))}` : 'turned off disappearing messages'}.` : 'This person’s security key changed. They may have a new phone, or someone may be intercepting messages. Compare safety numbers to be sure.';
-  return <View style={{ alignSelf: 'center', maxWidth: '84%', marginVertical: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, flexDirection: 'row', gap: 8, backgroundColor: timer ? t.raised : t.warnBg }}><Ionicons name={timer ? 'timer-outline' : 'shield-outline'} size={16} color={timer ? t.dim : t.accent} style={{ marginTop: 1 }} /><T size={13.5} dim={timer} style={{ flexShrink: 1 }}>{text}</T></View>;
+  const t = useTheme(); const renamed = m.kind === 'renamed', timer = m.kind === 'timer' || renamed; const names = renamed ? (JSON.parse(m.text) as [string, string]) : null;
+  const text = names ? `${names[0]} changed their username to ${names[1]}.` : timer ? `${m.mine ? 'You' : 'They'} ${Number(m.text) ? `set messages to disappear after ${ttlName(Number(m.text))}` : 'turned off disappearing messages'}.` : 'This person’s security key changed. They may have a new phone, or someone may be intercepting messages. Compare safety numbers to be sure.';
+  return <View style={{ alignSelf: 'center', maxWidth: '84%', marginVertical: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, flexDirection: 'row', gap: 8, backgroundColor: timer ? t.raised : t.warnBg }}><Ionicons name={renamed ? 'at-outline' : timer ? 'timer-outline' : 'shield-outline'} size={16} color={timer ? t.dim : t.accent} style={{ marginTop: 1 }} /><T size={13.5} dim={timer} style={{ flexShrink: 1 }}>{text}</T></View>;
 }
 /** One line per call. A tap calls back. */
 export const callText = (text: string, mine: boolean) => { const c = callInfo(text); const what = c.video ? 'video call' : 'voice call';
@@ -61,7 +61,7 @@ export const Bubble = memo(function Bubble({ m, name, first, last, onHold, onRep
   const loved = m.reactions.some((r) => r.mine && r.emoji === '❤️');
   const love = onLove && m.kind === 'msg' ? () => { buzz(); if (!loved) setHearts((n) => n + 1); onLove(m); } : undefined;
   const tap = useTaps(love); const hold = () => { buzz(); onHold(m); };
-  if (m.kind === 'key_changed' || m.kind === 'timer') return <System m={m} />;
+  if (m.kind === 'key_changed' || m.kind === 'timer' || m.kind === 'renamed') return <System m={m} />;
   if (m.kind === 'call') return <CallLine m={m} onHold={hold} />;
 
   const body = m.kind === 'deleted' ? 'Message deleted' : m.kind === 'unreadable' ? 'This message couldn’t be decrypted. Asking for it again.' : m.text;
