@@ -8,4 +8,4 @@ case "$SOTTO_API_URL" in https:*) unset SOTTO_ALLOW_HTTP;; *) export SOTTO_ALLOW
 ROOT="$(cd ../.. && pwd)"; export CCC_OVERRIDE_OPTIONS="# +-ffile-prefix-map=$HOME=/home +-ffile-prefix-map=${ROOT%% *}=/src"
 [ "$1" = --clean ] && npx expo prebuild -p android --clean
 [ -d android ] || npx expo prebuild -p android
-cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain --build-cache
+cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures="${SOTTO_ABIS:-arm64-v8a}" --console=plain --build-cache
