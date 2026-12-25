@@ -55,21 +55,11 @@ Android cuts the network of an app about 5 seconds after it leaves the screen, s
 3. Test with the app closed, the phone locked, and after a reboot.
 
 ## Android build
-1. **Owner:** create an upload key and keep a backup:
-   `keytool -genkeypair -v -keystore sotto-upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`
-2. Build:
-
-       cd apps/mobile
-       export SOTTO_RELEASE=1 SOTTO_API_URL=https://your-server EXPO_PUBLIC_SOURCE_URL=https://your-public-source
-       npx expo prebuild -p android --clean
-       cd android && ./gradlew :app:bundleRelease \
-         -Pandroid.injected.signing.store.file=/path/sotto-upload.jks -Pandroid.injected.signing.store.password=... \
-         -Pandroid.injected.signing.key.alias=upload -Pandroid.injected.signing.key.password=...
-
-   Without the signing options Expo's template signs with a **public debug key**. Never distribute that build.
+1. **Owner:** keep a copy of the signing key folder (`sotto.jks` and `password.txt`, by default `~/.sotto-signing`) in a second safe place. Without it, installed apps can't be updated. Never commit it.
+2. `SOTTO_API_URL=https://your-server scripts/build-store.sh` makes the bundle for Google Play and an APK with the same signature. Set `EXPO_PUBLIC_SOURCE_URL` to show a link to the source in Settings. `build-android.sh` signs with a **public debug key** instead: anyone could make a fake update for such an app, so use it only for tests.
 3. Run the native tests and the two-emulator test against the same commit.
 4. Raise `versionCode` in `app.config.ts` for every upload.
-5. **Owner:** Play Console account, data-safety form (from section 3 of the threat model), content rating, and Play's testing requirements for new accounts.
+5. What to enter in Play Console is in [PLAY_STORE.md](PLAY_STORE.md). **Owner:** Play Console account, data-safety form (from section 3 of the threat model), content rating, and Play's testing requirements for new accounts.
 
 ## AGPL
 Publish the exact source of every version you distribute, including build scripts, and set `EXPO_PUBLIC_SOURCE_URL` so the app links to it.

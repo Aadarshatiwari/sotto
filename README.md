@@ -36,6 +36,12 @@
 
 **Also included:** disappearing messages, delete for everyone, forwarding, nicknames, app lock, offline sending, invite-only sign-up, blocking and reporting.
 
+## The website
+
+<p align="center"><img src="docs/images/website.png" alt="Sotto's website: Say it quietly, over a drawing of two lit houses across a valley at dusk, with chat bubbles between them"></p>
+
+A small static site with install steps, a privacy policy, rules and account deletion. It has no scripts, cookies or trackers, and the picture is an SVG drawn for Sotto. The source is in [infra/home/front/site](infra/home/front/site).
+
 ## How it works
 
 <p align="center"><img src="docs/images/how-it-works.png" alt="Messages and files are locked on Maya's phone, pass through a server that cannot read them, and are opened on Leo's phone. The server deletes each one on delivery. Calls are encrypted between the two phones, directly or through a relay."></p>
@@ -85,7 +91,7 @@ This makes a test build, signed with a public test key. Don't share it. [docs/RE
 
 | What is tested | Checks |
 |---|---|
-| Server, with a real database, storage and encryption | 46 |
+| Server, with a real database, storage and encryption | 49 |
 | App logic, with stand-ins for encryption and the server | 49 |
 | Encryption on Android: tampering, replay, changed keys | 19 |
 | The real app on two emulators: chats, media, calls, accounts | 58 |
