@@ -6,6 +6,8 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Config } from './config.ts';
 
 const URL_TTL = 600;
+/** The app is a large file: a phone on a slow line must be able to go on after a break, or it keeps a cut-off file that Android calls invalid. */
+const APP_URL_TTL = 24 * 3600;
 
 export class Storage {
   private inner: S3Client;
@@ -59,7 +61,7 @@ export class Storage {
     return getSignedUrl(this.signer, new GetObjectCommand({ Bucket: this.bucket, Key: key }), { expiresIn: URL_TTL });
   }
   appUrl(key: string): Promise<string> {
-    return getSignedUrl(this.signer, new GetObjectCommand({ Bucket: this.bucket, Key: key, ResponseContentType: 'application/vnd.android.package-archive', ResponseContentDisposition: 'attachment; filename="sotto.apk"' }), { expiresIn: URL_TTL });
+    return getSignedUrl(this.signer, new GetObjectCommand({ Bucket: this.bucket, Key: key, ResponseContentType: 'application/vnd.android.package-archive', ResponseContentDisposition: 'attachment; filename="sotto.apk"' }), { expiresIn: APP_URL_TTL });
   }
   async remove(key: string, uploadId: string | null): Promise<void> {
     if (uploadId) {
