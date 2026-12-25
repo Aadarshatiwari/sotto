@@ -52,6 +52,9 @@ The 30-day expiry was tested by changing timestamps, not by waiting.
 ### Version 0.5.1 (25 December 2026)
 A call cut off by Android closing the app is now shown with its length, at most about 10 seconds short. On two emulators, with a separate local server: calls 12/12, messages 14/14, media 7/7, sign-in 2/2, screens 5/5, account 10/10, members 8/8. The phone file is the same code with another server address. Messages and the live connection also worked through a temporary Cloudflare Tunnel.
 
+### Version 0.6.1 (25 December 2026)
+Runs on the internet from the home computer: Cloudflare Tunnel and forwarder, Backblaze B2, ExpressTURN, Gmail. On two emulators with a separate practice server that used the real B2 and ExpressTURN accounts: messages 14/14, media 7/7, calls 12/12, one of them forced through the relay. Those ran on the same app code with another server address. The published file itself was only checked for updating an older version, keeping chats, and connecting through the internet address. Server 46/46. Not verified: a new sign-up through the internet with a code from Gmail, and any real phone.
+
 ## Implemented but not verified
 - The Cloudflare setup (`infra/home`): tested with stand-ins only, not yet with a permanent tunnel, Backblaze, ExpressTURN or Gmail.
 - The internet server (`infra/prod`). Tried once on a Mac with its own test certificates: https, live connection, message, a 12 MB file, refusal of unsigned links, and the relay (own address allowed, private networks and wrong passwords refused). **Not yet run on a real server**: `setup.sh`, real certificates, Gmail, the machine's firewall and the nightly backup.

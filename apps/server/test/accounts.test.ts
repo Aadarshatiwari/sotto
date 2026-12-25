@@ -100,3 +100,12 @@ test('production refuses insecure settings and never echoes values', () => {
   expect(() => loadConfig({ ...env, S3_PUBLIC_ENDPOINT: 'https://s' })).toThrow(/TRUST_PROXY/);
   expect(() => loadConfig({ ...env, S3_SECRET_KEY: 'hunter2' })).toThrow(/^(?!.*hunter2).*S3_SECRET_KEY/);
 });
+test('visitors through our own forwarder are limited one by one, and only with its secret', async () => {
+  const s = await world({ scale: 1, config: { FRONT_SECRET: 'f'.repeat(40) } });
+  const hit = async (secret: string, ip: string) => (await fetch(s.url + '/v1/auth/email/start', { method: 'POST', headers: { 'content-type': 'application/json', 'x-sotto-front': secret, 'x-sotto-client': ip }, body: JSON.stringify({ email: `v${Math.random().toString(36).slice(2)}@example.test` }) })).status;
+  const many = async (secret: string, ip: (i: number) => string) => { let n = 0; for (let i = 0; i < 11; i++) if (await hit(secret, ip(i)) === 429) n++; return n; };
+  expect(await many('f'.repeat(40), () => '203.0.113.5')).toBeGreaterThan(0);
+  expect(await many('f'.repeat(40), (i) => `203.0.113.${20 + i}`)).toBe(0);
+  expect(await many('x'.repeat(40), (i) => `203.0.113.${60 + i}`)).toBeGreaterThan(0); // a wrong secret cannot pretend to be many people
+  await s.close();
+});

@@ -10,6 +10,8 @@ const schema = z.object({
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(16),
   S3_BUCKET: z.string().min(3),
+  /** Name of the Android app file in the storage. When set, /download leads to it. */
+  APP_FILE: z.string().default(''),
   /** 1 for storage that keeps old versions: deleting then removes each of them. */
   S3_VERSIONED: z.enum(['0', '1']).default('0'),
   SMTP_URL: z.string().min(1),
@@ -26,6 +28,8 @@ const schema = z.object({
   CF_TURN_TOKEN: z.string().default(''),
   FCM_SERVICE_ACCOUNT_JSON: z.string().default(''),
   /** Number of trusted reverse proxies in front of the server. */
+  /** Shared with the forwarder in infra/home/front, if that is used. */
+  FRONT_SECRET: z.string().refine((s) => !s || s.length >= 32, 'at least 32 characters').default(''),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   RATE_LIMIT_SCALE: z.coerce.number().positive().default(1),
 });

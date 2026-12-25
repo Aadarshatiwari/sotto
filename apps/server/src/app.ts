@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import * as P from '@sotto/protocol';
@@ -61,14 +62,19 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
   });
   app.setNotFoundHandler((_q, reply) => reply.code(404).send({ error: 'not_found' }));
 
+  // Visitors who come through our own forwarder (infra/home/front) share its address, so it names the real one and proves itself with a secret.
+  const visitor = (r: FastifyRequest): string => {
+    const s = r.headers['x-sotto-front'], ip = r.headers['x-sotto-client'];
+    return config.FRONT_SECRET && typeof s === 'string' && typeof ip === 'string' && isIP(ip) && timingSafeEqual(sha(s), sha(config.FRONT_SECRET)) ? ip : r.ip;
+  };
   await app.register(rateLimit, {
     global: true, max: 600 * config.RATE_LIMIT_SCALE, timeWindow: '1 minute',
-    keyGenerator: (r: FastifyRequest) => (r.headers.authorization ? sha(r.headers.authorization).toString('hex') : r.ip),
+    keyGenerator: (r: FastifyRequest) => (r.headers.authorization ? sha(r.headers.authorization).toString('hex') : visitor(r)),
   });
   await app.register(websocket, { options: { maxPayload: 1024 } });
 
   const limit = (max: number, timeWindow = '1 minute', byIp = false) => ({
-    rateLimit: { max: Math.ceil(max * config.RATE_LIMIT_SCALE), timeWindow, ...(byIp ? { keyGenerator: (r: FastifyRequest) => r.ip } : {}) },
+    rateLimit: { max: Math.ceil(max * config.RATE_LIMIT_SCALE), timeWindow, ...(byIp ? { keyGenerator: visitor } : {}) },
   });
   const parse = <S extends z.ZodType>(s: S, v: unknown): z.infer<S> => {
     const r = s.safeParse(v);
@@ -127,6 +133,8 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
     if (rows.some((r) => r.n > 400)) throw new ApiError(409, 'too_many_keys');
   };
 
+  // The Android app itself, for people who are invited: a short address that leads to a short-lived link to the file.
+  if (config.APP_FILE) app.get('/download', { config: limit(20, '1 hour', true) }, async (_req, reply) => reply.redirect(await storage.appUrl(config.APP_FILE)));
   app.get('/health', async () => { await db.query('SELECT 1'); return { ok: true }; });
 
   // ---- Sign-in ----

@@ -21,6 +21,8 @@ Play signs the app with its own key, so the test version must be removed first a
 2. **Backblaze B2**: create a private bucket with the lifecycle setting “Keep only the last version”, and an application key for that bucket only, with read and write access. 10 GB free, no card. Cloudflare's free terms do not allow videos through the tunnel, so files go to B2 directly. B2 keeps old versions; `S3_VERSIONED=1` makes the server delete all of them.
 3. **ExpressTURN**: a free account, 1,000 GB a month. Its free plan has one fixed username and password, which every signed-in phone receives. Cloudflare's relay (`CF_TURN_KEY_ID`, `CF_TURN_TOKEN`) gives short-lived access instead, but may need a payment method.
 4. **Gmail** account used only for Sotto, with an app password, for sign-in codes.
+
+To keep the owner's own domain out of links and out of the app, `infra/home/front` is a small Cloudflare Worker with a free `workers.dev` address that passes everything on. It needs two secrets: `ORIGIN` (the tunnel's https address) and `FRONT_SECRET` (the same value as in `infra/home/.env`). `node scripts/publish-app.ts <file.apk> <version>` puts the app behind `/download`; check the file first with `python3 -I scripts/find-in-app.py <file.apk> <word>`.
 Turn on “Only invited people” first. Files that were still waiting on the old storage are not moved.
 
 ## Server

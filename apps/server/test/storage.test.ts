@@ -16,3 +16,9 @@ test('storage that keeps old versions: a deleted file leaves no copy behind', as
   await st.remove('two', null); await st.remove('two-b', null); expect(await left('two')).toEqual([0, 0]); // again does no harm
   await st.remove('one', null); expect(await left('one')).toEqual([0, 0]);
 });
+test('the app download is a short-lived link to one file, and is off by default', async () => {
+  expect((await fetch(w.url + '/download', { redirect: 'manual' })).status).toBe(404);
+  const st = new Storage(w.config), id = await st.begin('app/test.apk'); const p = await fetch(await st.partUrl('app/test.apk', id, 1), { method: 'PUT', body: 'the app' }); await st.complete('app/test.apk', id, [{ n: 1, etag: p.headers.get('etag')! }]);
+  const r = await fetch(await st.appUrl('app/test.apk')); expect(await r.text()).toBe('the app');
+  expect(r.headers.get('content-disposition')).toContain('sotto.apk'); expect(r.headers.get('content-type')).toBe('application/vnd.android.package-archive');
+});

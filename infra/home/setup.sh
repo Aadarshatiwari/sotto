@@ -1,37 +1,31 @@
 #!/bin/bash
 # Puts the Sotto server on this computer on the internet through Cloudflare. Run: bash infra/home/setup.sh
-# What you paste is not shown, goes only into infra/home/.env (never into git) and is not asked again. Delete that file to start over.
+# What you paste is not shown, goes only into infra/home/.env (never into git) and is saved at once, so you can stop and go on
+# later. Delete that file to start over.
 set -euo pipefail
 cd "$(dirname "$0")/../.."; F=infra/home/.env
-ask() { local v; while :; do read -rp "$2: " v; v="$(printf %s "$v" | tr -d '[:space:]')"; [[ "$v" =~ $3 ]] && break; echo "  That does not look right. Please copy it again."; done; printf -v "$1" %s "$v"; }
-hide() { local v; while :; do read -rsp "$2 (hidden): " v; echo; v="$(printf %s "$v" | tr -d '[:space:]')"; [[ "$v" =~ $3 ]] && break; echo "  That does not look right. Please copy it again."; done; printf -v "$1" %s "$v"; }
-if [ ! -f "$F" ]; then
-  ask HOST "1/5  Sotto's address, for example sotto.example.com" '^[a-z0-9-]+(\.[a-z0-9-]+)+$'
-  hide TOKEN "2/5  Tunnel token (the long text starting with eyJ)" '^eyJ[A-Za-z0-9+/=_-]{80,}$'
-  ask ENDPOINT "3/5  Backblaze: bucket's Endpoint (s3....backblazeb2.com)" '^(https://)?s3\.[a-z0-9-]+\.backblazeb2\.com/?$'; ENDPOINT="${ENDPOINT#https://}"; ENDPOINT="${ENDPOINT%/}"; REGION="${ENDPOINT#s3.}"; REGION="${REGION%%.*}"
-  ask BUCKET "     Backblaze: bucket name" '^[A-Za-z0-9-]{6,63}$'
-  ask KEYID "     Backblaze: keyID" '^[0-9A-Za-z]{12,40}$'
-  hide KEY "     Backblaze: applicationKey" '^[A-Za-z0-9+/=_-]{20,80}$'
-  ask TURN "4/5  ExpressTURN: server with port, for example relay1.expressturn.com:3478" '^[a-z0-9.-]+:[0-9]{2,5}$'
-  ask TURNUSER "     ExpressTURN: username" '^[A-Za-z0-9._=+/-]{4,}$'
-  hide TURNPASS "     ExpressTURN: password" '^[A-Za-z0-9._=+/-]{4,}$'
-  ask MAIL "5/5  Gmail address used only for Sotto" '^[A-Za-z0-9._-]+@gmail\.com$'
-  hide PASS "     Its app password (16 letters)" '^[a-z]{16}$'
-  (umask 077; cat > "$F" <<V
-HOST=$HOST
-TUNNEL_TOKEN=$TOKEN
-B2_ENDPOINT=https://$ENDPOINT
-B2_REGION=$REGION
-B2_BUCKET=$BUCKET
-B2_KEY_ID=$KEYID
-B2_KEY=$KEY
-TURN_SERVER=$TURN
-TURN_USERNAME=$TURNUSER
-TURN_PASSWORD=$TURNPASS
-SMTP_URL=smtps://${MAIL/@/%40}:$PASS@smtp.gmail.com:465
-MAIL_FROM=Sotto <$MAIL>
-V
-  )
+(umask 077; touch "$F"); chmod 600 "$F"
+has() { grep -q "^$1=." "$F"; }
+put() { printf '%s=%s\n' "$1" "$2" >> "$F"; }
+# ask|hide "question" 'pattern' → the answer in V
+get() { while :; do if [ "$1" = hide ]; then read -rsp "$2 (hidden): " V; echo; else read -rp "$2: " V; fi; V="$(printf %s "$V" | tr -d '[:space:]')"; [[ "$V" =~ $3 ]] && break; echo "  That does not look right. Please copy it again."; done; }
+want() { has "$2" || { get "$1" "$3" "$4"; put "$2" "$V"; }; }
+want ask HOST "1/5  Sotto's address, for example sotto.example.com" '^[a-z0-9-]+(\.[a-z0-9-]+)+$'
+want hide TUNNEL_TOKEN "2/5  Tunnel token (the long text starting with eyJ)" '^eyJ[A-Za-z0-9+/=_-]{80,}$'
+if ! has B2_REGION; then
+  get ask "3/5  Backblaze: bucket's Endpoint (s3....backblazeb2.com)" '^(https://)?s3\.[a-z0-9-]+\.backblazeb2\.com/?$'
+  V="${V#https://}"; V="${V%/}"; put B2_ENDPOINT "https://$V"; V="${V#s3.}"; put B2_REGION "${V%%.*}"
+fi
+want ask B2_BUCKET "     Backblaze: bucket name" '^[A-Za-z0-9-]{6,63}$'
+want ask B2_KEY_ID "     Backblaze: keyID" '^[0-9A-Za-z]{12,40}$'
+want hide B2_KEY "     Backblaze: applicationKey" '^[A-Za-z0-9+/=_-]{20,80}$'
+want ask TURN_SERVER "4/5  ExpressTURN: server with port, for example relay1.expressturn.com:3478" '^[a-z0-9.-]+:[0-9]{2,5}$'
+want ask TURN_USERNAME "     ExpressTURN: username" '^[A-Za-z0-9._=+/-]{4,}$'
+want hide TURN_PASSWORD "     ExpressTURN: password" '^[A-Za-z0-9._=+/-]{4,}$'
+if ! has MAIL_FROM; then
+  get ask "5/5  Gmail address used only for Sotto" '^[A-Za-z0-9._-]+@gmail\.com$'; MAIL="$V"
+  get hide "     Its app password (16 letters)" '^[a-z]{16}$'
+  put SMTP_URL "smtps://${MAIL/@/%40}:$V@smtp.gmail.com:465"; put MAIL_FROM "Sotto <$MAIL>"
 fi
 HOST="$(sed -n 's/^HOST=//p' "$F")"
 docker compose --env-file infra/.env --env-file "$F" -f infra/compose.yaml -f infra/home/compose.yaml up -d --build --wait

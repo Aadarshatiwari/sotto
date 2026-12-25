@@ -14,6 +14,8 @@ services:
       S3_SECRET_KEY: ${B2_KEY}
       S3_BUCKET: ${B2_BUCKET}
       S3_VERSIONED: "1"
+      APP_FILE: ${APP_FILE:-}
+      FRONT_SECRET: ${FRONT_SECRET:-}
       SMTP_URL: ${SMTP_URL}
       MAIL_FROM: ${MAIL_FROM}
       TURN_URLS: turn:${TURN_SERVER}?transport=udp,turn:${TURN_SERVER}?transport=tcp

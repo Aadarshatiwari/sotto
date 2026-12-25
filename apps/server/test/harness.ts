@@ -18,7 +18,7 @@ const env = process.env.TEST_POSTGRES_PASSWORD
 export type World = { app: FastifyInstance; db: Db; storage: Storage; config: Config; url: string; codes: Map<string, string>; logs: string[]; pushes: string[]; close(): Promise<void> };
 
 /** A server with its own fresh database and bucket. */
-export async function world(opts: { scale?: number; push?: boolean } = {}): Promise<World> {
+export async function world(opts: { scale?: number; push?: boolean; config?: Record<string, string> } = {}): Promise<World> {
   const name = 'test_' + randomBytes(6).toString('hex');
   const base = `postgres://sotto:${env.POSTGRES_PASSWORD}@127.0.0.1:55432`;
   const admin = new pg.Client(`${base}/sotto`);
@@ -27,7 +27,7 @@ export async function world(opts: { scale?: number; push?: boolean } = {}): Prom
   const config = loadConfig({
     NODE_ENV: 'test', DATABASE_URL: `${base}/${name}`, S3_ENDPOINT: 'http://127.0.0.1:58333', S3_PUBLIC_ENDPOINT: 'http://127.0.0.1:58333',
     S3_ACCESS_KEY: env.S3_ACCESS_KEY, S3_SECRET_KEY: env.S3_SECRET_KEY, S3_BUCKET: name.replace('_', '-'), SMTP_URL: 'smtp://unused',
-    EMAIL_PEPPER: randomBytes(32).toString('hex'), RATE_LIMIT_SCALE: String(opts.scale ?? 1000),
+    EMAIL_PEPPER: randomBytes(32).toString('hex'), RATE_LIMIT_SCALE: String(opts.scale ?? 1000), ...opts.config,
   });
   const db = createDb(config.DATABASE_URL);
   await migrate(db);

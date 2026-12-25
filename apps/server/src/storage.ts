@@ -58,6 +58,9 @@ export class Storage {
   getUrl(key: string): Promise<string> {
     return getSignedUrl(this.signer, new GetObjectCommand({ Bucket: this.bucket, Key: key }), { expiresIn: URL_TTL });
   }
+  appUrl(key: string): Promise<string> {
+    return getSignedUrl(this.signer, new GetObjectCommand({ Bucket: this.bucket, Key: key, ResponseContentType: 'application/vnd.android.package-archive', ResponseContentDisposition: 'attachment; filename="sotto.apk"' }), { expiresIn: URL_TTL });
+  }
   async remove(key: string, uploadId: string | null): Promise<void> {
     if (uploadId) {
       await this.inner.send(new AbortMultipartUploadCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId })).catch((e) => {
