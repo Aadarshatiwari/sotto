@@ -48,7 +48,7 @@ export class Device {
 }
 export async function mailCode(email: string, after: number): Promise<string> {
   for (let i = 0; i < 40; i++) {
-    const r = (await (await fetch(`http://127.0.0.1:58025/api/v1/search?query=${encodeURIComponent('to:' + email)}`)).json()) as { messages: { ID: string; Created: string; Snippet: string }[] };
+    const r = (await (await fetch(`${process.env.SOTTO_MAIL ?? 'http://127.0.0.1:58025'}/api/v1/search?query=${encodeURIComponent('to:' + email)}`)).json()) as { messages: { ID: string; Created: string; Snippet: string }[] };
     const m = r.messages.find((x) => Date.parse(x.Created) >= after); const c = m && /\b(\d{6})\b/.exec(m.Snippet); if (c) return c[1]!; await sleep(250);
   }
   throw new Error('no email for ' + email);
