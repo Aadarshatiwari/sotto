@@ -137,6 +137,11 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
   // The Android app itself, for people who are invited: a short address that leads to a short-lived link to the file.
   if (config.APP_FILE) app.get('/download', { config: limit(20, '1 hour', true) }, async (_req, reply) => reply.redirect(await storage.appUrl(config.APP_FILE)));
   if (config.FILES_THROUGH_SERVER === '1') passFiles(app, config, limit(300, '1 minute', true));
+  // The website's worker answers only the plain address. Apps that share links add tracking text ("/?fbclid=..."), and those visits land here.
+  app.get('/', async (req, reply) => {
+    if (!Object.keys(req.query as object).length) throw new ApiError(404, 'not_found');
+    return reply.redirect('/');
+  });
   app.get('/health', async () => { await db.query('SELECT 1'); return { ok: true }; });
 
   // ---- Sign-in ----

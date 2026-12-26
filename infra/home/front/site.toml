@@ -1,0 +1,23 @@
+name = "sotto-site"
+main = "site.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "sotto.example.com/", zone_name = "example.com" },
+  { pattern = "sotto.example.com/index.html", zone_name = "example.com" },
+  { pattern = "sotto.example.com/download*", zone_name = "example.com" },
+  { pattern = "sotto.example.com/privacy*", zone_name = "example.com" },
+  { pattern = "sotto.example.com/rules*", zone_name = "example.com" },
+  { pattern = "sotto.example.com/delete*", zone_name = "example.com" },
+  { pattern = "sotto.example.com/style.css", zone_name = "example.com" },
+  { pattern = "sotto.example.com/valley.svg", zone_name = "example.com" },
+  { pattern = "sotto.example.com/img/*", zone_name = "example.com" },
+  { pattern = "sotto.example.com/fonts/*", zone_name = "example.com" },
+]
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+[observability]
+enabled = false
