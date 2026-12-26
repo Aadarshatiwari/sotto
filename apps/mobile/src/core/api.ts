@@ -5,7 +5,11 @@ export class HttpError extends Error {
   constructor(status: number, code: string) { super(code); this.status = status; this.code = code; }
 }
 /** No usable answer from the server: try again later. */
-export class OfflineError extends Error {}
+export class OfflineError extends Error {
+  /** The server was reached, but could not help. */
+  answered: boolean;
+  constructor(why?: string, answered = false) { super(why); this.answered = answered; }
+}
 
 export type Registered = { accountId: string; username: string; deviceId: string; session: string };
 export interface Api {
@@ -28,13 +32,14 @@ export class HttpApi implements Api {
   private base: string; private token: () => string | null; private onSignedOut: () => void;
   constructor(base: string, token: () => string | null, onSignedOut: () => void) { this.base = base; this.token = token; this.onSignedOut = onSignedOut; }
   private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const t = this.token(); const abort = new AbortController(); const timer = setTimeout(() => abort.abort(), 20_000);
+    // Signing in waits for an email to go out. Everything else is small, and a dead connection should be left soon.
+    const t = this.token(); const abort = new AbortController(); const timer = setTimeout(() => abort.abort(), t ? 12_000 : 20_000);
     let status: number, text: string;
     try {
       const r = await fetch(this.base + path, { method, signal: abort.signal, cache: 'no-store', headers: { 'cache-control': 'no-store', ...(t ? { authorization: `Bearer ${t}` } : {}), ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       status = r.status; text = await r.text();
     } catch { throw new OfflineError('offline'); } finally { clearTimeout(timer); }
-    if (status >= 500 || status === 429) throw status === 429 ? new HttpError(429, 'rate_limited') : new OfflineError('server');
+    if (status >= 500 || status === 429) throw status === 429 ? new HttpError(429, 'rate_limited') : new OfflineError('server', true);
     let data: unknown = null;
     if (text) try { data = JSON.parse(text); } catch { throw new OfflineError('not our server'); }
     if (status === 401 && t) this.onSignedOut();

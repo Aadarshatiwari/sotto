@@ -9,7 +9,8 @@ Unless a row says otherwise: on macOS with two arm64 emulators (Android 17), the
 | What | How | Result |
 |---|---|---|
 | Server: accounts, isolation between users, keys, delivery, media deletion, blocking, rate limits, leak scan, short-lived relay access for calls, owner's list and invites | `npm test -w @sotto/server` (real PostgreSQL, SeaweedFS, libsignal clients) | 44/44 |
-| App logic: queue, crashes, retries, hostile content, timers, transfers, call logic | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto, a stand-in server and stand-in call media** | 49/49 |
+| App logic: queue, crashes, retries, hostile content, timers, transfers, call logic | `npx vitest run` in `apps/mobile`. **Uses stand-in crypto, a stand-in server and stand-in call media** | 51/51 |
+| Version 0.6.5: moving between networks. Two emulators, old and new version. After 45 s without network a message arrives in 2.0 s (was 20.6 s). When open connections go silent, sending takes 15.6 s (was 24.5 s) and the reply 2.1 s (was over 45 s). A clean switch from Wi-Fi was already fast. Not measured on a real phone | `scripts/e2e-network.ts` | done |
 | Encryption on Android: tampering, replay, order, key change, file encryption, video conversion | `:secure-core:connectedDebugAndroidTest` (real libsignal, SQLCipher, libsodium) | 19/19 |
 | Text: sign-up, requests, offline both ways, read state, safety numbers, delete for everyone, scans of server, phone files and logs | `scripts/e2e.ts` | 14/14 |
 | Photo, video, voice note; GPS and description removed from a photo; server copy deleted; photo opens offline after a restart; voice note plays on vibrate | `scripts/e2e-media.ts` | 7/7 |

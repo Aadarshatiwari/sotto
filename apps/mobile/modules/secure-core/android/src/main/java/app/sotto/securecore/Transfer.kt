@@ -10,7 +10,7 @@ class TransferException : IOException("transfer failed")
 
 /** Moves ciphertext to and from storage in small pieces, straight between disk and socket. */
 object Transfer {
-  private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 30_000; instanceFollowRedirects = false }
+  private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 30_000; instanceFollowRedirects = false; Connections.track(this) }
 
   fun uploadPart(src: File, offset: Long, length: Int, url: String): String = net {
     val c = open(url)
@@ -22,7 +22,7 @@ object Transfer {
       }
       if (c.responseCode !in 200..299) throw TransferException()
       c.getHeaderField("ETag") ?: throw TransferException()
-    } finally { c.disconnect() }
+    } finally { Connections.forget(c); c.disconnect() }
   }
 
   /** Continues from a partial file if there is one. Never writes more than [expected] bytes. */
@@ -34,7 +34,7 @@ object Transfer {
       try {
         if (part.length() > 0) c.setRequestProperty("Range", "bytes=${part.length()}-")
         receive(c.responseCode, c.contentLengthLong, { c.inputStream }, part, expected)
-      } finally { c.disconnect() }
+      } finally { Connections.forget(c); c.disconnect() }
     }
     if (part.length() != expected || !part.renameTo(dst)) throw TransferException()
   }

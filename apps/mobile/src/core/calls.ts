@@ -55,6 +55,11 @@ export class Calls {
   private lost(id: string) {
     if (!this.is(id) || this.call!.phase !== 'active' || this.call!.shaky) return;
     this.set({ shaky: true }); this.after(LOST_MS, () => void this.finish(id, 'failed'));
+    this.repair(id, REPAIR_MS);
+  }
+  /** The phone has a new network. A broken call looks for a new path now, not at the next round. */
+  moved() { const c = this.call; if (c?.phase === 'active' && c.shaky) this.repair(c.id, 0); }
+  private repair(id: string, first: number) {
     let round = 0; const spell = ++this.spell;
     const step = async () => {
       if (spell !== this.spell || !this.is(id) || !this.call!.shaky || !this.line) return;
@@ -62,7 +67,7 @@ export class Calls {
       try { if (this.call!.out && round++ % 4 === 0) { const n = ++this.tries; const sdp = await this.line.restart(); if (this.is(id)) await this.d.engine.updateCall(this.call!.peer, id, 'offer', n, sdp); } await this.d.engine.sync(); } catch { /* still offline: the next round tries again */ }
       if (spell === this.spell && this.is(id) && this.call!.shaky) this.fixing = setTimeout(() => void step(), REPAIR_MS);
     };
-    this.stopFixing(); this.fixing = setTimeout(() => void step(), REPAIR_MS);
+    this.stopFixing(); this.fixing = setTimeout(() => void step(), first);
   }
   /** Writes down that the call was answered and how long it has lasted, so the chat is still right if Android closes the app before the end. */
   private note(id: string) {

@@ -92,7 +92,7 @@ This makes a test build, signed with a public test key. Don't share it. [docs/RE
 | What is tested | Checks |
 |---|---|
 | Server, with a real database, storage and encryption | 49 |
-| App logic, with stand-ins for encryption and the server | 49 |
+| App logic, with stand-ins for encryption and the server | 51 |
 | Encryption on Android: tampering, replay, changed keys | 19 |
 | The real app on two emulators: chats, media, calls, accounts | 58 |
 

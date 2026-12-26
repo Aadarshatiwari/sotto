@@ -1,3 +1,4 @@
+import { OfflineError } from '../src/core/api.ts';
 import { randomUUID } from 'node:crypto';
 import { LIMITS } from '@sotto/protocol';
 import { expect, test } from 'vitest';
@@ -150,4 +151,14 @@ test('when a contact changes their username the chat stays and says so once', as
   const { a, b } = await pair(); await a.engine.sendText(b.id, 'hi'); await a.sync(); a.contacts = [{ ...a.contacts[0]!, username: 'prince' }]; await a.sync(); await a.sync();
   expect((await a.db.all<{ username: string }>('SELECT username FROM chats')).map((c) => c.username)).toEqual(['prince']);
   const m = await a.db.all<{ kind: string; text: string; read: number }>('SELECT kind, text, read FROM messages'); expect(m.map((x) => x.kind).sort()).toEqual(['msg', 'renamed']); expect(JSON.parse(m.find((x) => x.kind === 'renamed')!.text)).toEqual(['bob', 'prince']); expect(m.every((x) => x.read === 1)).toBe(true);
+});
+test('what was just written goes out before anything is fetched', async () => {
+  const { a, b } = await pair(); const api = (a.engine as unknown as { d: { api: import('../src/core/api.ts').Api } }).d.api; const order: string[] = [];
+  for (const k of ['contacts', 'messages', 'send'] as const) { const f = api[k] as (...x: never[]) => Promise<never>; (api as unknown as Record<string, unknown>)[k] = (...x: never[]) => { order.push(k); return f(...x); }; }
+  await a.engine.sendText(b.id, 'quick'); await a.sync(); expect(order[0]).toBe('send'); await b.sync(); expect((await b.msgs())[0]!.text).toBe('quick');
+});
+test('a server that cannot take our message still delivers theirs', async () => {
+  const { a, b } = await pair(); await b.engine.sendText(a.id, 'for you'); await b.sync(); await a.engine.sendText(b.id, 'stuck');
+  const api = (a.engine as unknown as { d: { api: import('../src/core/api.ts').Api } }).d.api; api.send = async () => { throw new OfflineError('server', true); };
+  await expect(a.sync()).rejects.toThrow(); expect((await a.msgs()).map((m) => [m.text, m.state])).toContainEqual(['stuck', 'queued']); expect((await a.msgs()).some((m) => m.text === 'for you')).toBe(true);
 });

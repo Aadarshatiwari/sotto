@@ -33,6 +33,8 @@ export interface SecureCore {
   uploadPart(src: string, offset: number, length: number, url: string): Promise<string>;
   download(url: string, dst: string, expected: number): Promise<void>;
   compressVideo(src: string, dst: string): Promise<{ width: number; height: number; durationMs: number; thumb: string | null }>;
+  /** Closes every open connection, so that the next request makes a new one. */
+  renewConnections(files: boolean): Promise<void>;
   hideInRecents(on: boolean): Promise<void>;
   wipe(): Promise<void>;
 }

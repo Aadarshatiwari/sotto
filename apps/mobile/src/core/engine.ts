@@ -138,11 +138,15 @@ export class Engine {
   sync(): Promise<void> {
     if (this.running) { this.again = true; return this.running; }
     this.running = (async () => {
-      try { do { this.again = false; await this.contacts(); await this.receive(); await this.send(); } while (this.again); } finally { this.running = null; }
+      try { do { this.again = false; await this.sendFirst(); const news = this.d.api.messages(); news.catch(() => {}); await this.contacts(); await this.receive(news); await this.send(); } while (this.again); } finally { this.running = null; }
       this.transfers().catch(() => {});
     })();
     return this.running;
   }
+  /** Resolves when no sync is running, whether it worked or not. */
+  async idle(): Promise<void> { await this.running?.catch(() => {}); }
+  /** What was just written goes out before anything is fetched. A server that refuses it must not keep us from receiving. */
+  private async sendFirst(): Promise<void> { try { await this.send(); } catch (e) { if (!(e instanceof HttpError || (e instanceof OfflineError && e.answered))) throw e; } }
   private async contacts(): Promise<void> {
     const { db, api } = this.d; const list = await api.contacts();
     await db.tx(async () => {
@@ -158,10 +162,11 @@ export class Engine {
     });
     this.d.changed();
   }
-  private async receive(): Promise<void> {
+  /** [first] was asked for together with the contacts, to save a round trip. */
+  private async receive(first?: ReturnType<Api['messages']>): Promise<void> {
     const { api, crypto } = this.d;
     for (;;) {
-      const { messages, more, now: clock } = await api.messages();
+      const { messages, more, now: clock } = await (first ?? api.messages()); first = undefined;
       if (!messages.length) return;
       const done: string[] = [], calls: CallSignal[] = [];
       // Someone may have accepted us and written after our last contact refresh. Look again before treating them as a stranger.

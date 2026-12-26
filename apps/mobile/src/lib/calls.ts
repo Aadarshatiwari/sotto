@@ -4,7 +4,7 @@ import { AppState, DeviceEventEmitter, PermissionsAndroid, Platform } from 'reac
 import InCall from 'react-native-incall-manager';
 import service from '../../modules/call-service';
 import { type Call, Calls } from '../core/calls.ts';
-import { api, engine, getSetting, onCallSignal, onErase } from './app.ts';
+import { api, engine, getSetting, onCallSignal, onErase, onMoved } from './app.ts';
 import { openLine, type Pictures } from './rtc.ts';
 
 export type CallView = { call: Call | null; pictures: Pictures; speaker: boolean; small: boolean };
@@ -60,5 +60,6 @@ const calls = new Calls({
   changed: (c) => { const fresh = c && c.id !== view.call?.id; set({ call: c, ...(fresh ? { small: false, pictures: none } : {}), ...(c ? {} : { small: false, pictures: none }) }); follow(c); },
 });
 onCallSignal((s) => { void calls.incoming(s); });
+onMoved(() => calls.moved());
 onErase(() => { void calls.hangUp(); });
 export const call = calls;

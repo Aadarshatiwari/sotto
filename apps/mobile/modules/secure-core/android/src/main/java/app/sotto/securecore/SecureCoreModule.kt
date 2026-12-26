@@ -16,6 +16,7 @@ import java.io.File
 class SecureCoreException(code: String) : CodedException(code, code, null)
 
 class SecureCoreModule : Module() {
+  init { Connections.install() }
   private val lock = Any()
   private var open: Vault? = null
   private val context get() = appContext.reactContext ?: throw SecureCoreException("ERR_CONTEXT")
@@ -38,6 +39,7 @@ class SecureCoreModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("SecureCore")
 
+    AsyncFunction("renewConnections") { files: Boolean -> Connections.renew(files) }
     AsyncFunction("hasIdentity") { vault { it.hasIdentity() } }
     AsyncFunction("createIdentity") { vault { v -> v.createIdentity(); mapOf("registrationId" to v.localRegistrationId, "identityKey" to b64(v.identityKeyPair.publicKey.serialize())) } }
     AsyncFunction("generateKeys") { n: Int -> vault { v -> v.generateKeys(n).let { mapOf("signedPreKey" to map(it.signed), "lastResortKyber" to map(it.lastResort), "preKeys" to it.ec.map(::map), "kyberPreKeys" to it.kyber.map(::map)) } } }

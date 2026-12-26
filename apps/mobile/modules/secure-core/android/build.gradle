@@ -23,6 +23,7 @@ android {
   }
 }
 dependencies {
+  implementation 'com.facebook.react:react-android' // for its network client
   // Exact versions on purpose. Re-run the protocol tests before changing any of these.
   implementation 'org.signal:libsignal-client:0.110.0'
   implementation 'org.signal:libsignal-android:0.110.0'

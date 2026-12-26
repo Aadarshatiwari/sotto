@@ -11,3 +11,4 @@ description: How to run Sotto's emulator scripts - end-to-end, calls, screenshot
 - `scripts/e2e-call2.ts <name shown on 5570> <name shown on 5572>`: calls in awkward moments (open menu, recording, network change). Run it after `e2e-call.ts`.
 - `scripts/demo.ts <photo.jpg>`: the README pictures, with invented people. Use a separate empty server and save emulator snapshots first. `docs/images/source/banner.html` makes the banner.
 - `scripts/clear-test-accounts.ts [--list]`: deletes the accounts made by device tests, recognised by their test email. Run it after testing, or they fill the owner's list.
+- `scripts/e2e-network.ts <name of B on 5570> <name of A on 5572> [switch | gap | dead]`: how quickly messages move after a change of network. `dead` expects the practice server on port 58180. Start emulators with `-read-only` when their own accounts must stay as they are.

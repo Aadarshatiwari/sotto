@@ -1,11 +1,12 @@
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
+import * as Network from 'expo-network';
 import * as SQLite from 'expo-sqlite';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import core from '../../modules/secure-core';
-import { HttpApi, type Registered } from '../core/api.ts';
+import { HttpApi, OfflineError, type Registered } from '../core/api.ts';
 import { type Arg, type Db, migrate } from '../core/db.ts';
 import { type CallSignal, Engine } from '../core/engine.ts';
 import { share } from '../core/share.ts';
@@ -34,10 +35,12 @@ let sql: SQLite.SQLiteDatabase | null = null;
 export let db: Db;
 export let engine: Engine;
 
-let callSignal: (s: CallSignal) => void = () => {}, erasing: () => void = () => {};
+let callSignal: (s: CallSignal) => void = () => {}, erasing: () => void = () => {}, moved: () => void = () => {};
 /** The call code registers itself here, so that this file does not depend on it. */
 export const onCallSignal = (f: (s: CallSignal) => void) => { callSignal = f; };
 export const onErase = (f: () => void) => { erasing = f; };
+/** Runs when the phone has a new network and the old connections are closed. */
+export const onMoved = (f: () => void) => { moved = f; };
 
 const mediaDir = new Directory(Paths.document, 'media');
 /** Decrypted copies for the video player and other apps live here only while they are open. */
@@ -106,14 +109,30 @@ export async function eraseEverything(): Promise<void> {
 
 // ---- Connection: a socket for hints, HTTP for data, growing pauses between attempts. ----
 let ws: WebSocket | null = null, retry: ReturnType<typeof setTimeout> | null = null, sweepTimer: ReturnType<typeof setTimeout> | null = null, wait = 1000, active = false, epoch = 0;
-let appSub: { remove(): void } | null = null;
+let appSub: { remove(): void } | null = null, netSub: { remove(): void } | null = null, left = 0, network = '', renewing: Promise<void> | null = null;
+/** Android closes or freezes connections of apps in the background without telling them. */
+const AWAY_MS = 20_000;
 function start() {
   if (active) return; active = true; connect(); void sweep(); void engine.replenishKeys().catch(() => {});
-  appSub = AppState.addEventListener('change', (s) => { if (s === 'background') dropPhotos(); if (s === 'active') { wait = 1000; if (!ws) connect(); else void syncNow(); void sweep(); } });
+  appSub = AppState.addEventListener('change', (s) => { if (s === 'background') { dropPhotos(); left = Date.now(); } if (s === 'active') { wait = 1000; if (!ws || (left && Date.now() - left > AWAY_MS)) void renew(false); else void syncNow(); left = 0; void sweep(); } });
+  network = ''; netSub = Network.addNetworkStateListener(onNetwork); void Network.getNetworkStateAsync().then((n) => { network ||= name(n); }, () => {});
 }
-function stop() { active = false; epoch++; if (retry) clearTimeout(retry); if (sweepTimer) clearTimeout(sweepTimer); ws?.close(); ws = null; appSub?.remove(); appSub = null; }
+function stop() { active = false; epoch++; if (retry) clearTimeout(retry); if (sweepTimer) clearTimeout(sweepTimer); ws?.close(); ws = null; appSub?.remove(); appSub = null; netSub?.remove(); netSub = null; }
+const name = (n: Network.NetworkState) => (n.isConnected ? String(n.type) : 'none');
+/** Android reports every change of signal strength too. Only another network, or having one again, matters here. */
+function onNetwork(n: Network.NetworkState) {
+  const now = name(n), before = network; if (now === before) return; network = now;
+  if (now === 'none') return set({ net: 'offline' }); if (before) void renew(true);
+}
+/** Leaves the old connections, which may be dead without looking it, and starts again on the network the phone has now. */
+function renew(files: boolean): Promise<void> {
+  return (renewing ??= (async () => {
+    wait = 1000; epoch++; if (retry) clearTimeout(retry); const old = ws; ws = null; old?.close();
+    await core.renewConnections(files).catch(() => {}); await engine.idle();
+  })().finally(() => { renewing = null; if (!active) return; connect(); void syncNow(); if (files) moved(); }));
+}
 function connect() {
-  if (!active || ws || !state.me) return; if (retry) clearTimeout(retry); const mine = ++epoch;
+  if (!active || ws || renewing || !state.me) return; if (retry) clearTimeout(retry); const mine = ++epoch;
   // React Native accepts headers here; the token must never go in the URL.
   const s = new (WebSocket as unknown as new (u: string, p: undefined, o: object) => WebSocket)(apiUrl.replace(/^http/, 'ws') + '/v1/ws', undefined, { headers: { authorization: `Bearer ${state.me.session}` } });
   ws = s;
@@ -125,7 +144,7 @@ function connect() {
   };
   s.onerror = () => {};
 }
-export async function syncNow(): Promise<boolean> { let reached = false; try { await engine.sync(); reached = true; if (!state.signedOutRemotely) set({ net: 'online' }); await engine.transfers(); return true; } catch { if (!state.signedOutRemotely) { if (!reached) set({ net: 'offline' }); if (active) { if (retry) clearTimeout(retry); retry = setTimeout(() => { if (ws) void syncNow(); else connect(); }, wait); wait = Math.min(wait * 2, 60_000); } } return false; } }
+export async function syncNow(): Promise<boolean> { let reached = false; try { await engine.sync(); reached = true; if (!state.signedOutRemotely) set({ net: 'online' }); await engine.transfers(); return true; } catch (e) { if (renewing) return false; if (!reached && e instanceof OfflineError && !e.answered) await core.renewConnections(false).catch(() => {}); if (!state.signedOutRemotely) { if (!reached) set({ net: 'offline' }); if (active) { if (retry) clearTimeout(retry); retry = setTimeout(() => { if (ws) void syncNow(); else connect(); }, wait); wait = Math.min(wait * 2, 60_000); } } return false; } }
 async function sweep() { if (!active) return; if (sweepTimer) clearTimeout(sweepTimer); const next = await engine.sweep().catch(() => null); sweepTimer = setTimeout(sweep, Math.max(500, Math.min(next ? next - Date.now() : 60_000, 60_000))); }
 /** Runs an engine action, then sends in the background. */
 export async function act<T>(f: () => Promise<T>): Promise<T> { const r = await f(); void syncNow(); return r; }
