@@ -44,6 +44,8 @@ export const sendMessage = z.object({
   toDevice: z.uuid(),
   type: z.union([z.literal(2), z.literal(3)]),
   ciphertext: b64(LIMITS.ciphertextBytes),
+  /** Wakes the other phone. Receipts and the like say false: they can wait until it is used. */
+  urgent: z.boolean().optional(),
 });
 export type SendMessage = z.infer<typeof sendMessage>;
 export const ackMessages = z.object({ ids: z.array(z.uuid()).min(1).max(100) });

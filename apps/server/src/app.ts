@@ -35,6 +35,8 @@ const buf = (s: string) => Buffer.from(s, 'base64');
 const inviteCode = () => Array.from({ length: 8 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[randomInt(31)]).join('');
 const plain = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 const MAX_PENDING_ENVELOPES = 5000;
+/** How long a phone with an open socket has to fetch a message before it is woken by push. */
+const UNANSWERED_MS = 4000;
 const MAX_PENDING_MEDIA_BYTES = 2 * 1024 ** 3;
 
 export async function buildApp(d: Deps): Promise<FastifyInstance> {
@@ -83,7 +85,7 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
     return r.data;
   };
 
-  const sockets = new Map<string, WebSocket>();
+  const sockets = new Map<string, WebSocket>(); let closing = false; app.addHook('onClose', async () => { closing = true; });
   const hint = (deviceId: string, what: P.WsHint['what']) => {
     const s = sockets.get(deviceId);
     if (s?.readyState !== 1) return false;
@@ -94,7 +96,19 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
     (await db.query('SELECT id, push_token FROM devices WHERE account_id = $1', [accountId])).rows[0];
   const notify = async (accountId: string, what: P.WsHint['what']) => {
     const dev = await deviceOf(accountId);
-    if (!dev || hint(dev.id, what) || !dev.push_token || !d.push.enabled) return;
+    if (dev && !hint(dev.id, what)) await wake(dev);
+  };
+  /** For something that can't wait. A phone that Android froze still has an open socket, but does not answer: then it is woken after all. */
+  const deliver = async (accountId: string, clientMsgId: string) => {
+    const dev = await deviceOf(accountId); if (!dev) return;
+    if (!hint(dev.id, 'messages')) return wake(dev);
+    if (!dev.push_token || !d.push.enabled) return;
+    await new Promise<void>((r) => { setTimeout(r, UNANSWERED_MS).unref(); });
+    if (closing) return;
+    if ((await db.query('SELECT 1 FROM envelopes WHERE recipient_device = $1 AND client_msg_id = $2', [dev.id, clientMsgId])).rowCount) await wake(dev);
+  };
+  const wake = async (dev: { id: string; push_token: string | null }) => {
+    if (!dev.push_token || !d.push.enabled) return;
     const r = await d.push.wake(dev.push_token).catch(() => 'failed' as const);
     if (r === 'gone') await db.query('UPDATE devices SET push_token = NULL WHERE id = $1 AND push_token = $2', [dev.id, dev.push_token]);
     if (r === 'failed') app.log.warn({ event: 'push_failed' });
@@ -385,7 +399,7 @@ export async function buildApp(d: Deps): Promise<FastifyInstance> {
       // Repeating a send with the same id is harmless.
       await db.query('INSERT INTO envelopes (sender_device, recipient_device, client_msg_id, type, ciphertext) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',
         [req.auth.deviceId, dev.id, m.clientMsgId, m.type, buf(m.ciphertext)]);
-      later(notify(m.to, 'messages'));
+      if (m.urgent === false) hint(dev.id, 'messages'); else later(deliver(m.to, m.clientMsgId));
       return { accepted: true };
     });
     a.get('/v1/messages', async (req): Promise<{ messages: P.Envelope[]; more: boolean; now: number }> => {

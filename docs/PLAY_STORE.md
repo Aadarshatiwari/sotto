@@ -31,7 +31,7 @@ Prepared on 25 December 2026. Nothing has been submitted. Files are in `artifact
 > • App lock, blocking and reporting
 > • No ads and no trackers
 >
-> Good to know: Sotto is a small project that has not had an independent security audit. The server can see who writes to whom and when, but not what. Chats are only on your phone: if you lose it or delete the app, they are gone. Calls ring only while Sotto is open.
+> Good to know: Sotto is a small project that has not had an independent security audit. The server can see who writes to whom and when, but not what. Chats are only on your phone: if you lose it or delete the app, they are gone.
 
 **Category:** Communication. **Website, privacy policy, account deletion:** `/`, `/privacy` and `/delete` of the public address.
 
@@ -56,4 +56,6 @@ Check against section 3 of [THREAT_MODEL.md](THREAT_MODEL.md) before submitting.
 - **Foreground services (microphone, camera, media playback):** keep a call or a voice note going when the user leaves the app. Google asks for a short video of a call.
 - **Encryption export:** uses standard published encryption (libsignal, SQLCipher, WebRTC).
 
-**Foreground services** (the Play Console asks about each): microphone and camera, to keep a call going in the background; data sync, to finish sending a photo, video or message after the person leaves the app. It runs only while something is unsent and shows a "Sending…" notification.
+**Foreground services** (the Play Console asks about each): microphone and camera, to keep a call going in the background; data sync, to finish sending a photo, video or message after the person leaves the app. It runs only while something is unsent and shows a "Sending…" notification; short service, to keep an incoming call ringing for at most a minute.
+
+**Full-screen intent** (the Play Console asks): only to show an incoming call on a locked phone.

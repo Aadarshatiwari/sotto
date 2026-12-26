@@ -33,18 +33,6 @@ class CallService : Service() {
   companion object { const val CHANNEL = "ongoing-call" }
 }
 
-/** Posted directly: going through a broadcast is delayed for an app in the background, so it could appear after the call was over. */
-private fun ring(context: Context, on: Boolean) {
-  val manager = context.getSystemService(NotificationManager::class.java)
-  if (!on) return manager.cancel(8)
-  // The channel is silent because the app plays the ringtone, and stops it when the call is answered or given up.
-  if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("calls", "Incoming calls", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
-  val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { PendingIntent.getActivity(context, 1, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
-  // No name, not even here.
-  manager.notify(8, NotificationCompat.Builder(context, "calls").setSmallIcon(android.R.drawable.stat_sys_phone_call).setContentTitle("Sotto").setContentText("Incoming call").setPriority(NotificationCompat.PRIORITY_HIGH)
-    .setCategory(NotificationCompat.CATEGORY_CALL).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setOngoing(true).setTimeoutAfter(60_000).setContentIntent(open).build())
-}
-
 class CallServiceModule : Module() {
   @Volatile private var unsent = false
   private val context get() = appContext.reactContext ?: throw CodedException("ERR_CONTEXT", "ERR_CONTEXT", null)
@@ -54,7 +42,11 @@ class CallServiceModule : Module() {
     Function("unsent") { on: Boolean -> unsent = on }
     // Android allows this only while the app is still leaving the screen. Asking JavaScript first would already be too late.
     OnActivityEntersBackground { if (unsent) try { ContextCompat.startForegroundService(context, Intent(context, SendService::class.java)) } catch (_: Exception) { /* it continues when the app opens again */ } }
-    AsyncFunction("ring") { on: Boolean -> ring(context, on) }
+    Events("onAction")
+    OnCreate { Ringing.act = { what -> sendEvent("onAction", mapOf("what" to what)) }; (context.applicationContext as? android.app.Application)?.let { Ringing.watch(it) } }
+    OnNewIntent { Ringing.opened(it) }
+    AsyncFunction("ring") { on: Boolean -> if (on) Ringing.start(context) else Ringing.stop(context) }
+    Function("overLock") { on: Boolean -> Ringing.lockScreen(on) }
     AsyncFunction("stop") { context.stopService(Intent(context, CallService::class.java)); Unit }
   }
 }

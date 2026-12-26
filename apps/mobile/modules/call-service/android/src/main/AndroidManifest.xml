@@ -4,8 +4,13 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
   <application>
     <service android:name=".CallService" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="microphone|camera" />
     <service android:name=".SendService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="dataSync" />
+    <service android:name=".RingService" android:exported="false" android:stopWithTask="false" android:foregroundServiceType="shortService" />
+    <receiver android:name=".DeclineReceiver" android:exported="false" />
+    <!-- Takes the place of the one in expo-notifications, which has a lower priority. -->
+    <service android:name=".WakeService" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter></service>
   </application>
 </manifest>

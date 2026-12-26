@@ -4,7 +4,7 @@ import { AppState, DeviceEventEmitter, PermissionsAndroid, Platform } from 'reac
 import InCall from 'react-native-incall-manager';
 import service from '../../modules/call-service';
 import { type Call, Calls } from '../core/calls.ts';
-import { api, engine, getSetting, onCallSignal, onErase, onMoved } from './app.ts';
+import { api, engine, getSetting, onBusy, onCallSignal, onErase, onMoved, rest, unrest } from './app.ts';
 import { openLine, type Pictures } from './rtc.ts';
 
 export type CallView = { call: Call | null; pictures: Pictures; speaker: boolean; small: boolean };
@@ -23,11 +23,17 @@ async function allow(video: boolean): Promise<boolean> {
   const got = await PermissionsAndroid.requestMultiple(need); return need.every((p) => got[p] === 'granted');
 }
 
+let missed = () => {}; const over = new Set<() => void>();
+export const onMissed = (f: () => void) => { missed = f; };
+/** Resolves when there is no call any more. */
+export const ringingOver = () => new Promise<void>((r) => { if (view.call) over.add(r); else r(); });
 let phase: Call['phase'] | null = null, id: string | null = null;
 /** Sound, screen and notification follow the state of the call. */
 function follow(c: Call | null) {
   const before = phase, same = c?.id === id; phase = c?.phase ?? null; id = c?.id ?? null;
-  if (!c || (same && c.phase === before)) return;
+  if (!c) { over.forEach((f) => f()); over.clear(); rest(); return; }
+  if (same && c.phase === before) return;
+  if (c.phase !== 'ended') unrest();
   const quiet = () => { InCall.stopRingtone(); InCall.stopRingback(); void service?.ring(false).catch(() => {}); };
   if (c.phase === 'ringing') {
     InCall.startRingtone('_BUNDLE_', [0, 700, 900], '', 50);
@@ -38,7 +44,7 @@ function follow(c: Call | null) {
     // Only once the microphone is allowed; Android refuses the service otherwise.
   } else if (c.phase === 'calling') { InCall.startRingback('_BUNDLE_'); void service?.start(c.video).catch(() => {}); }
   else if (c.phase === 'active') { quiet(); if (before !== 'active') void service?.start(c.video).catch(() => {}); }
-  else if (c.phase === 'ended') { quiet(); InCall.setKeepScreenOn(false); InCall.stop(); void service?.stop().catch(() => {}); }
+  else if (c.phase === 'ended') { if (c.end === 'missed') missed(); service?.overLock(false); quiet(); InCall.setKeepScreenOn(false); InCall.stop(); void service?.stop().catch(() => {}); }
 }
 let headset = false;
 /** Headphones first; without them the earpiece for voice and the speaker for video. */
@@ -51,7 +57,8 @@ export const callUses = (what: 'microphone' | 'camera') => { const c = view.call
 /** The call fills the screen. Menus are windows of their own and would lie on top of it. */
 export const useCallOnTop = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => !!view.call && !view.small);
 export const useTalking = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => callUses('microphone'));
-export const shrink = (small: boolean) => set({ small });
+/** Behind the call are the chats, so a locked phone asks to be unlocked first. */
+export const shrink = (small: boolean) => { if (small) service?.overLock(false); set({ small }); };
 
 const calls = new Calls({
   engine: { placeCall: (...a) => engine.placeCall(...a), answerCall: (...a) => engine.answerCall(...a), updateCall: (...a) => engine.updateCall(...a), endCall: (...a) => engine.endCall(...a), noteCall: (...a) => engine.noteCall(...a), forgetCall: (...a) => engine.forgetCall(...a), callSent: (...a) => engine.callSent(...a), sync: () => engine.sync() },
@@ -59,7 +66,13 @@ const calls = new Calls({
   open: async (video, ice, on) => openLine(video, ice, (await getSetting('relay')) === '1', on, (p) => set({ pictures: { ...view.pictures, ...p } })),
   changed: (c) => { const fresh = c && c.id !== view.call?.id; set({ call: c, ...(fresh ? { small: false, pictures: none } : {}), ...(c ? {} : { small: false, pictures: none }) }); follow(c); },
 });
-onCallSignal((s) => { void calls.incoming(s); });
+onCallSignal((s) => { if (s.c.t === 'call-offer' && !s.fresh) missed(); void calls.incoming(s); });
+onBusy(() => !!view.call);
+service?.addListener('onAction', ({ what }) => void (async () => {
+  if (view.call?.phase !== 'ringing') return; if (what === 'decline') return void calls.hangUp();
+  // With the app lock on, the call screen comes after unlocking, and nobody should be heard before that.
+  if ((await getSetting('lock')) !== '1') await calls.answer();
+})().catch(() => {}));
 onMoved(() => calls.moved());
 onErase(() => { void calls.hangUp(); });
 export const call = calls;

@@ -6,13 +6,15 @@ import type { Att, CallInfo, Chat, Db, Msg } from './db.ts';
 export type Crypto = Pick<SecureCore, 'startSession' | 'encrypt' | 'sent' | 'forgetDevice' | 'decrypt' | 'received' | 'peer' | 'acceptIdentity' | 'generateKeys' | 'keysAgeMs' | 'verifyFile' | 'uploadPart' | 'download'>;
 /** Files are named relative to the media folder, because absolute app paths can change between installs. */
 export interface Files { uri(name: string): string; remove(name: string): Promise<void>; freeBytes(): number; size(name: string): number }
-export type Deps = { db: Db; api: Api; crypto: Crypto; files: Files; uuid: () => string; now: () => number; changed: (peer?: string) => void; onCall?: (s: CallSignal) => void };
+export type Deps = { db: Db; api: Api; crypto: Crypto; files: Files; uuid: () => string; now: () => number; changed: (peer?: string) => void; /** Something arrived that the person should be told about. */ onNews?: (what: 'message' | 'request') => void; onCall?: (s: CallSignal) => void };
 /** fresh: the offer is recent enough to ring for. */
 export type CallSignal = { peer: string; c: CallContent; fresh: boolean };
 
 const code = (e: unknown) => (e as { code?: string } | null)?.code;
 const DAY = 86_400_000;
 const RING_AGE = 40_000;
+/** Not worth waking the other phone for. */
+const QUIET: Content['t'][] = ['receipt', 'reaction', 'timer'];
 const HEADROOM = 50 * 1024 * 1024;
 
 export class Engine {
@@ -157,6 +159,7 @@ export class Engine {
     await db.tx(async () => {
       for (const c of list) {
         // A new name must not pass unnoticed, or someone could take the name of another person you know.
+        if (c.state === 'incoming' && (await db.get<Chat>('SELECT * FROM chats WHERE peer = ?', c.id))?.state !== 'incoming') this.d.onNews?.('request');
         const old = await db.get<Chat>("SELECT * FROM chats WHERE peer = ? AND state = 'accepted'", c.id);
         if (old && old.username !== c.username) await this.info(c.id, 'renamed', JSON.stringify([old.username, c.username]), 0);
         await db.run('INSERT INTO chats (peer, username, state, since) VALUES (?,?,?,?) ON CONFLICT (peer) DO UPDATE SET username = excluded.username, since = CASE WHEN state <> excluded.state THEN excluded.since ELSE since END, state = excluded.state', c.id, c.username, c.state, this.d.now());
@@ -215,6 +218,7 @@ export class Engine {
         const n = await db.run(`INSERT OR IGNORE INTO messages (id, peer, mine, kind, text, at, state, reply_to, ttl) VALUES (?,?,0,'msg',?,?,'received',?,?)`, id, peer, c.text, at, c.replyTo ?? null, c.ttl ?? 0);
         if (n && c.attachment) await this.addRemote(peer, id, c.attachment);
         await this.enqueue(peer, uuid(), { t: 'receipt', kind: 'delivered', ids: [id] }, now());
+        if (n) this.d.onNews?.('message');
         return;
       }
       case 'receipt':
@@ -284,7 +288,7 @@ export class Engine {
         await crypto.startSession(await api.bundle(job.peer));
         continue;
       }
-      try { await api.send({ clientMsgId: job.id, to: job.peer, toDevice: out.toDevice, type: out.type, ciphertext: out.ciphertext }); return; } catch (e) {
+      try { await api.send({ clientMsgId: job.id, to: job.peer, toDevice: out.toDevice, type: out.type, ciphertext: out.ciphertext, ...(QUIET.includes(c.t) ? { urgent: false } : {}) }); return; } catch (e) {
         if (!(e instanceof HttpError && e.code === 'stale_device') || attempt > 2) throw e;
         await crypto.forgetDevice(job.peer); // they have a new phone; the next round fetches its keys and warns if the identity changed
       }

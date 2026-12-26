@@ -91,7 +91,7 @@ test('rate limits apply', async () => {
   expect(s[10]).toBe(429);
 });
 test('push payload carries only a wake signal', async () => {
-  expect(wakePayload('T')).toEqual({ message: { token: 'T', data: { type: 'wake' }, android: { priority: 'HIGH', collapse_key: 'wake', ttl: '86400s' } } });
+  expect(wakePayload('T')).toEqual({ message: { token: 'T', data: { type: 'wake' }, android: { priority: 'HIGH', ttl: '86400s' } } });
   expect(createPush('').enabled).toBe(false);
 });
 test('production refuses insecure settings and never echoes values', () => {

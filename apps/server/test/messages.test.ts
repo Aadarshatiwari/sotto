@@ -103,8 +103,13 @@ test('the socket signals new mail, and push is used only when offline', async ()
   await expect.poll(() => got.length).toBe(2);
   expect(got[1]).toBe('{"t":"sync","what":"messages"}');
   expect(w.pushes).toHaveLength(1);
-  ws.close(); await bob.receive();
-});
+  // This phone has an open socket but never fetches the message, like one that Android froze.
+  await expect.poll(() => w.pushes.length, { timeout: 8000 }).toBe(2);
+  await bob.receive(); await alice.send(bob.accountId, 'fetched'); await expect.poll(() => got.length).toBe(3); await bob.receive(); await new Promise((r) => setTimeout(r, 4500)); expect(w.pushes).toHaveLength(2);
+  ws.close(); await new Promise((r) => setTimeout(r, 200));
+  await alice.api('POST', '/v1/messages', { ...(await alice.encrypt(bob.accountId, 'a receipt')), urgent: false }); await new Promise((r) => setTimeout(r, 300)); expect(w.pushes).toHaveLength(2);
+  await bob.receive();
+}, 20_000);
 test('expired messages are neither delivered nor kept', async () => {
   const { cleanup } = await import('../src/cleanup.ts');
   await alice.send(bob.accountId, 'too late');

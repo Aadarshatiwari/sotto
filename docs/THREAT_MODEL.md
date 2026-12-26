@@ -21,7 +21,7 @@ Status: built (24 December 2026). [STATUS.md](STATUS.md) says which claims were 
 | Someone tampering with messages or files | Authenticated encryption, file hash, duplicate detection | Can still block delivery |
 | Someone who steals keys at one moment | Forward secrecy limits past exposure; the ratchet recovers after new exchanges | Stored history and anything readable during the compromise |
 | A thief with a locked phone | Encrypted databases and media, keys tied to Android Keystore | Depends on phone lock, hardware and patch level |
-| Google push service | Empty wake-up signal | Sees device token and timing |
+| Google push service | Empty wake-up signal | Sees device token and timing, so when someone receives messages or calls |
 | Cloud backup provider | Keys and messages excluded | Copies the user saves to the gallery |
 
 ## 3. What the server can see
@@ -40,6 +40,7 @@ Status: built (24 December 2026). [STATUS.md](STATUS.md) says which claims were 
 - IP address, app version, and when a user is connected
 - The email address at sign-in, while sending the code. The email provider sees it too
 - Who messages whom and when, even after the rows are deleted
+- Whether a message should wake the other phone. Receipts, reactions and timer changes don't, so the server can tell those from the rest
 - Calls look like messages to it, but the timing and a request for relay access show that a call is likely. The relay (coturn) sees both IP addresses, the times and the amount of data
 
 **The owner** is one account, chosen on the server itself with `npm run owner` and never through the API. In the app it sees

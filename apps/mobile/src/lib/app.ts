@@ -36,10 +36,12 @@ let sql: SQLite.SQLiteDatabase | null = null;
 export let db: Db;
 export let engine: Engine;
 
-let callSignal: (s: CallSignal) => void = () => {}, erasing: () => void = () => {}, moved: () => void = () => {};
+let callSignal: (s: CallSignal) => void = () => {}, erasing: () => void = () => {}, moved: () => void = () => {}, news: (what: 'message' | 'request') => void = () => {};
 /** The call code registers itself here, so that this file does not depend on it. */
 export const onCallSignal = (f: (s: CallSignal) => void) => { callSignal = f; };
 export const onErase = (f: () => void) => { erasing = f; };
+/** Runs when something arrived that the person should be told about. */
+export const onNews = (f: typeof news) => { news = f; };
 /** Runs when the phone has a new network and the old connections are closed. */
 export const onMoved = (f: () => void) => { moved = f; };
 
@@ -66,7 +68,7 @@ async function openDb(): Promise<void> {
   await migrate(next, (q) => s.execAsync(q));
   if (!mediaDir.exists) mediaDir.create({ intermediates: true });
   sql = s; db = next;
-  engine = new Engine({ db, api, crypto: core, uuid: Crypto.randomUUID, now: Date.now, changed, onCall: (s) => callSignal(s), files: {
+  engine = new Engine({ db, api, crypto: core, uuid: Crypto.randomUUID, now: Date.now, changed, onCall: (s) => callSignal(s), onNews: (what) => news(what), files: {
     uri: (n) => mediaFile(n).uri, remove: async (n) => { dropPhoto(n); const f = mediaFile(n); if (f.exists) f.delete(); },
     freeBytes: () => Paths.availableDiskSpace, size: (n) => { const f = mediaFile(n); return f.exists ? (f.size ?? -1) : -1; } } });
 }
@@ -115,7 +117,7 @@ let appSub: { remove(): void } | null = null, netSub: { remove(): void } | null 
 const AWAY_MS = 20_000;
 function start() {
   if (active) return; active = true; connect(); void sweep(); void engine.replenishKeys().catch(() => {});
-  appSub = AppState.addEventListener('change', (s) => { if (s === 'background') { dropPhotos(); left = Date.now(); } if (s === 'active') { returned(); wait = 1000; if (!ws || (left && Date.now() - left > AWAY_MS)) void renew(false); else void syncNow(); left = 0; void sweep(); } });
+  appSub = AppState.addEventListener('change', (s) => { if (s === 'background') { dropPhotos(); left = Date.now(); if (!told) rest(); } if (s === 'active') { resting = false; returned(); wait = 1000; if (!ws || (left && Date.now() - left > AWAY_MS)) void renew(false); else void syncNow(); left = 0; void sweep(); } });
   network = ''; netSub = Network.addNetworkStateListener(onNetwork); void Network.getNetworkStateAsync().then((n) => { network ||= name(n); }, () => {});
 }
 function stop() { active = false; epoch++; if (retry) clearTimeout(retry); if (sweepTimer) clearTimeout(sweepTimer); ws?.close(); ws = null; appSub?.remove(); appSub = null; netSub?.remove(); netSub = null; }
@@ -132,8 +134,16 @@ function renew(files: boolean): Promise<void> {
     await core.renewConnections(files).catch(() => {}); await engine.idle();
   })().finally(() => { renewing = null; if (!active) return; connect(); void syncNow(); if (files) moved(); }));
 }
+// ---- In the background. With push, an open socket does harm: Android freezes the app, and the server would believe that it still listens. ----
+let push = false, resting = false, busy = () => false;
+export const usePush = () => { push = true; };
+/** Tells whether there is a call, which needs the socket even in the background. */
+export const onBusy = (f: () => boolean) => { busy = f; };
+export function rest() { if (!push || AppState.currentState === 'active' || busy()) return; resting = true; epoch++; if (retry) clearTimeout(retry); ws?.close(); ws = null; }
+/** A call rings or runs: listen again, so that the other side can answer or hang up. */
+export function unrest() { if (!resting) return; resting = false; connect(); }
 function connect() {
-  if (!active || ws || renewing || !state.me) return; if (retry) clearTimeout(retry); const mine = ++epoch;
+  if (!active || ws || renewing || resting || !state.me) return; if (retry) clearTimeout(retry); const mine = ++epoch;
   // React Native accepts headers here; the token must never go in the URL.
   const s = new (WebSocket as unknown as new (u: string, p: undefined, o: object) => WebSocket)(apiUrl.replace(/^http/, 'ws') + '/v1/ws', undefined, { headers: { authorization: `Bearer ${state.me.session}` } });
   ws = s;
@@ -146,7 +156,7 @@ function connect() {
   s.onerror = () => {};
 }
 export async function syncNow(): Promise<boolean> { try { return await syncOnce(); } finally { void checkUnsent(); } }
-async function syncOnce(): Promise<boolean> { let reached = false; try { await engine.sync(); reached = true; if (!state.signedOutRemotely) set({ net: 'online' }); await engine.transfers(); return true; } catch (e) { if (renewing) return false; if (!reached && e instanceof OfflineError && !e.answered) await core.renewConnections(false).catch(() => {}); if (!state.signedOutRemotely) { if (!reached) set({ net: 'offline' }); if (active) { if (retry) clearTimeout(retry); retry = setTimeout(() => { if (ws) void syncNow(); else connect(); }, wait); wait = Math.min(wait * 2, 60_000); } } return false; } }
+async function syncOnce(): Promise<boolean> { let reached = false; try { await engine.sync(); reached = true; if (!state.signedOutRemotely) set({ net: 'online' }); await engine.transfers(); return true; } catch (e) { if (renewing) return false; if (!reached && e instanceof OfflineError && !e.answered) await core.renewConnections(false).catch(() => {}); if (!state.signedOutRemotely) { if (!reached) set({ net: 'offline' }); if (active && !resting) { if (retry) clearTimeout(retry); retry = setTimeout(() => { if (ws) void syncNow(); else connect(); }, wait); wait = Math.min(wait * 2, 60_000); } } return false; } }
 
 // ---- Leaving the app while something is still being sent. ----
 let preparing = 0, returned = () => {};
@@ -167,6 +177,7 @@ AppRegistry.registerHeadlessTask('send', () => async () => {
     empty = 0; const ok = preparing ? true : await Promise.race([home.then(() => true), syncNow()]);
     gap = ok ? 500 : Math.min(gap * 2, 20_000); await Promise.race([home, pause(gap)]);
   }
+  if (!back) rest();
 });
 async function sweep() { if (!active) return; if (sweepTimer) clearTimeout(sweepTimer); const next = await engine.sweep().catch(() => null); sweepTimer = setTimeout(sweep, Math.max(500, Math.min(next ? next - Date.now() : 60_000, 60_000))); }
 /** Runs an engine action, then sends in the background. */

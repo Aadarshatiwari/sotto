@@ -52,7 +52,7 @@ A small static site with install steps, a privacy policy, rules and account dele
 | **Photos and files** | Location data is removed from photos, then each file is locked with its own key before upload. The server's copy is deleted after delivery. |
 | **Calls** | WebRTC. The key fingerprints travel inside the encrypted messages, so the server can't quietly join a call. |
 | **On the phone** | Chats are kept in a SQLCipher database, with its key protected by the Android Keystore. |
-| **Notifications** | Designed to carry no text and no sender name, only a wake-up signal. |
+| **Notifications** | Google's push service carries only an empty wake-up signal: no text, no sender name. |
 
 No cryptography was invented for this project. The server does learn some things, such as who writes to whom and when. The [threat model](docs/THREAT_MODEL.md) lists everything it sees and every known weak point.
 
@@ -92,7 +92,7 @@ This makes a test build, signed with a public test key. Don't share it. [docs/RE
 | What is tested | Checks |
 |---|---|
 | Server, with a real database, storage and encryption | 49 |
-| App logic, with stand-ins for encryption and the server | 52 |
+| App logic, with stand-ins for encryption and the server | 53 |
 | Encryption on Android: tampering, replay, changed keys | 19 |
 | The real app on two emulators: chats, media, calls, accounts | 58 |
 
@@ -105,7 +105,7 @@ npm test && npm run typecheck
 ## What it does not do yet
 
 - It has had no independent security audit.
-- Calls ring only while Sotto is open, until push notifications are set up.
+- Notifications and ringing with the app closed use Google's push service. They were tested on emulators; some phone makers may hold them back to save battery.
 - There is no iPhone version. The app's shared code is written with iOS in mind, but it has not been built there.
 - There are no group chats, linked devices, or encrypted backups. Losing the phone means losing its history.
 - It has been tested mostly on emulators, and only briefly on one real phone.

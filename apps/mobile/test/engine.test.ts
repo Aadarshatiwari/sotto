@@ -167,3 +167,10 @@ test('counts what can still go out, and nothing that waits for a decision', asyn
   expect(await a.engine.unsent()).toBe(2); s.online = true; await a.sync(); await a.sync(); expect(await a.engine.unsent()).toBe(0);
   s.device.set(b.id, randomUUID()); a.changedKey.add(b.id); await a.engine.sendText(b.id, 'y'); await a.sync(); expect(await a.engine.unsent()).toBe(0);
 });
+test('tells the person about messages and requests once, and wakes nobody for receipts', async () => {
+  const { a, b } = await pair(); const seen: string[] = []; (b.engine as unknown as { d: { onNews: (x: string) => void } }).d.onNews = (x) => seen.push(x);
+  const api = (b.engine as unknown as { d: { api: import('../src/core/api.ts').Api } }).d.api; const send = api.send, urgent: unknown[] = []; api.send = (m) => { urgent.push(m.urgent); return send(m); };
+  await a.engine.sendText(b.id, 'hi'); await a.sync(); await b.sync(); await b.sync(); expect(seen).toEqual(['message']); expect(urgent).toEqual([false]);
+  await b.engine.sendText(a.id, 'yo'); await b.sync(); expect(urgent).toEqual([false, undefined]); await a.sync(); await b.sync(); expect(seen).toEqual(['message']);
+  b.contacts = [...b.contacts, { id: randomUUID(), username: 'carl', state: 'incoming' }]; await b.sync(); await b.sync(); expect(seen).toEqual(['message', 'request']);
+});

@@ -8,6 +8,7 @@ export JAVA_HOME="${JAVA_HOME:-$(brew --prefix openjdk@17)/libexec/openjdk.jdk/C
 unset SOTTO_ALLOW_HTTP
 # Keeps the builder's name out of the app: see build-android.sh.
 ROOT="$(cd ../.. && pwd)"; export CCC_OVERRIDE_OPTIONS="# +-ffile-prefix-map=$HOME=/home +-ffile-prefix-map=${ROOT%% *}=/src"
+if [ -n "$GOOGLE_SERVICES_JSON" ]; then cp "$GOOGLE_SERVICES_JSON" google-services.json; export GOOGLE_SERVICES_JSON=./google-services.json; fi
 npx expo prebuild -p android --clean
 cd android
 # In a file that is only there during the build, so the password does not appear in the list of running programs.

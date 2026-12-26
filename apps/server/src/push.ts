@@ -1,8 +1,8 @@
 import { JWT } from 'google-auth-library';
 
-/** The complete push payload. It must never carry text, names or identifiers. */
+/** The complete push payload. It must never carry text, names or identifiers. No collapse key: Google slows those down after 20. */
 export const wakePayload = (token: string) => ({
-  message: { token, data: { type: 'wake' }, android: { priority: 'HIGH', collapse_key: 'wake', ttl: '86400s' } },
+  message: { token, data: { type: 'wake' }, android: { priority: 'HIGH', ttl: '86400s' } },
 });
 export interface Push { wake(token: string): Promise<'ok' | 'gone' | 'failed'>; readonly enabled: boolean }
 

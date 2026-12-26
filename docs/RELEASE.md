@@ -50,10 +50,10 @@ Without a relay, calls fail between many mobile networks. Run coturn on its own 
 5. Play Console: declare the microphone and camera foreground services, with a short video of a call.
 
 ## Push notifications
-Android cuts the network of an app about 5 seconds after it leaves the screen, so **calls only ring in a closed app once push works.**
+Android cuts the network of an app about 5 seconds after it leaves the screen, so **calls only ring in a closed app when push is set up.** `scripts/e2e-push.ts` tests it on two emulators with Google Play services.
 1. **Owner:** create a Firebase project with an Android app for `app.sotto.messenger`.
 2. Build with `GOOGLE_SERVICES_JSON=/path/to/google-services.json`. Put the service account JSON in the server's `FCM_SERVICE_ACCOUNT_JSON`. Commit neither.
-3. Test with the app closed, the phone locked, and after a reboot.
+3. Test on real phones with the app closed, the phone locked, and after a reboot. If a phone stays silent, allow Sotto to run in the background in its battery settings. An app that was force-stopped gets no push until it is opened again; that is Android's rule.
 
 ## Android build
 1. **Owner:** keep a copy of the signing key folder (`sotto.jks` and `password.txt`, by default `~/.sotto-signing`) in a second safe place. Without it, installed apps can't be updated. Never commit it.
