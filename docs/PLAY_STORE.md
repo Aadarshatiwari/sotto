@@ -8,7 +8,7 @@ Prepared on 25 December 2026. Nothing has been submitted. Files are in `artifact
 - A new personal account must run a **closed test with at least 12 testers for 14 days in a row** before the app can be public. Internal testing (up to 100 people by email) works before that, but does not count.
 - The signature differs from the test versions handed out so far, up to 0.6.3. Everybody must remove Sotto once, and **their chats are lost**.
 - Under Setup, App signing, choose to **use your own app signing key** and upload the one in `~/.sotto-signing`. Then the store version and the website's version have the same signature. If Google makes its own key instead, people can't switch between the two without losing chats. This choice can't easily be undone.
-- Google reviewers must be able to sign in: under App access give them an email account made only for this, how to get its code, and an invite code.
+- Google reviewers must be able to sign in: under App access give them an email account made only for this, how to get its code, and an invite code if joining is set to invited people only.
 
 ## Listing
 **Name:** Sotto: private messenger
@@ -30,8 +30,6 @@ Prepared on 25 December 2026. Nothing has been submitted. Files are in `artifact
 > • Safety numbers, to check that nobody is in between
 > • App lock, blocking and reporting
 > • No ads and no trackers
->
-> Joining needs an invite code from someone who already runs or uses Sotto.
 >
 > Good to know: Sotto is a small project that has not had an independent security audit. The server can see who writes to whom and when, but not what. Chats are only on your phone: if you lose it or delete the app, they are gone. Calls ring only while Sotto is open.
 
