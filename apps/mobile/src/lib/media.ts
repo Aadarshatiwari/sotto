@@ -8,7 +8,7 @@ import * as MediaLibrary from 'expo-media-library';
 import core from '../../modules/secure-core';
 import type { Att } from '../core/db.ts';
 import { cleanGif } from '../core/gif.ts';
-import { mediaFile, openDir } from './app.ts';
+import { mediaFile, openDir, preparingFile } from './app.ts';
 import { keepPhoto, peekPhoto } from './photos.ts';
 
 export const MAX_FILE = 100 * 1024 * 1024;
@@ -18,7 +18,8 @@ const tmp = (ext: string) => { if (!openDir.exists) openDir.create({ intermediat
 const drop = (uri: string) => { try { const f = new File(uri); if (f.exists) f.delete(); } catch {} };
 
 /** Encrypts into permanent storage, then deletes the plain temporary file whatever happened. */
-async function seal(uri: string, rest: Pick<Ready, 'kind' | 'mime'> & Partial<Ready>): Promise<Ready> {
+const seal = (uri: string, rest: Pick<Ready, 'kind' | 'mime'> & Partial<Ready>): Promise<Ready> => preparingFile(() => sealNow(uri, rest));
+async function sealNow(uri: string, rest: Pick<Ready, 'kind' | 'mime'> & Partial<Ready>): Promise<Ready> {
   try {
     const size = new File(uri).size ?? 0;
     if (size > MAX_FILE) throw new MediaError('Files can be up to 100 MB.');
@@ -28,7 +29,8 @@ async function seal(uri: string, rest: Pick<Ready, 'kind' | 'mime'> & Partial<Re
   } finally { drop(uri); }
 }
 /** Drawing the picture again leaves EXIF, GPS and other metadata behind. */
-export async function preparePhoto(uri: string, w: number, h: number): Promise<Ready> {
+export const preparePhoto = (uri: string, w: number, h: number): Promise<Ready> => preparingFile(() => preparePhotoNow(uri, w, h));
+async function preparePhotoNow(uri: string, w: number, h: number): Promise<Ready> {
   const draw = async (max: number, compress: number, base64 = false) => {
     const c = ImageManipulator.manipulate(uri); const k = Math.min(1, max / Math.max(w, h, 1)); if (k < 1) c.resize({ width: Math.max(1, Math.round(w * k)) });
     const img = await c.renderAsync(); try { return await img.saveAsync({ format: SaveFormat.JPEG, compress, base64 }); } finally { img.release(); c.release(); }
@@ -40,7 +42,8 @@ export async function preparePhoto(uri: string, w: number, h: number): Promise<R
 }
 const MAX_GIF = 8 * 1024 * 1024;
 /** Drawing a GIF again would stop it moving, so it is copied without its hidden text instead. */
-export async function prepareGif(uri: string): Promise<Ready> {
+export const prepareGif = (uri: string): Promise<Ready> => preparingFile(() => prepareGifNow(uri));
+async function prepareGifNow(uri: string): Promise<Ready> {
   const out = tmp('gif');
   try {
     const f = new File(uri); if ((f.size ?? 0) > MAX_GIF) throw new MediaError('GIFs can be up to 8 MB.');
@@ -55,7 +58,8 @@ export async function builtInGif(src: number): Promise<Ready> {
   // In a release build expo-asset calls bundled images "downloaded" while they are still inside the APK. Clearing that makes it copy the file out.
   const a = Asset.fromModule(src); if (!a.localUri?.startsWith('file:')) a.downloaded = false; await a.downloadAsync(); const f = tmp('gif'); await new File(a.localUri!).copy(f); return prepareGif(f.uri);
 }
-export async function prepareVideo(uri: string): Promise<Ready> {
+export const prepareVideo = (uri: string): Promise<Ready> => preparingFile(() => prepareVideoNow(uri));
+async function prepareVideoNow(uri: string): Promise<Ready> {
   const out = tmp('mp4');
   try { const v = await core.compressVideo(uri, out.uri); return await seal(out.uri, { kind: 'video', mime: 'video/mp4', width: v.width || null, height: v.height || null, duration_ms: v.durationMs, thumb: v.thumb }); } finally { drop(uri); drop(out.uri); }
 }

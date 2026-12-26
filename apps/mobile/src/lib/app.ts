@@ -4,7 +4,8 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Network from 'expo-network';
 import * as SQLite from 'expo-sqlite';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { AppRegistry, AppState } from 'react-native';
+import service from '../../modules/call-service';
 import core from '../../modules/secure-core';
 import { HttpApi, OfflineError, type Registered } from '../core/api.ts';
 import { type Arg, type Db, migrate } from '../core/db.ts';
@@ -114,7 +115,7 @@ let appSub: { remove(): void } | null = null, netSub: { remove(): void } | null 
 const AWAY_MS = 20_000;
 function start() {
   if (active) return; active = true; connect(); void sweep(); void engine.replenishKeys().catch(() => {});
-  appSub = AppState.addEventListener('change', (s) => { if (s === 'background') { dropPhotos(); left = Date.now(); } if (s === 'active') { wait = 1000; if (!ws || (left && Date.now() - left > AWAY_MS)) void renew(false); else void syncNow(); left = 0; void sweep(); } });
+  appSub = AppState.addEventListener('change', (s) => { if (s === 'background') { dropPhotos(); left = Date.now(); } if (s === 'active') { returned(); wait = 1000; if (!ws || (left && Date.now() - left > AWAY_MS)) void renew(false); else void syncNow(); left = 0; void sweep(); } });
   network = ''; netSub = Network.addNetworkStateListener(onNetwork); void Network.getNetworkStateAsync().then((n) => { network ||= name(n); }, () => {});
 }
 function stop() { active = false; epoch++; if (retry) clearTimeout(retry); if (sweepTimer) clearTimeout(sweepTimer); ws?.close(); ws = null; appSub?.remove(); appSub = null; netSub?.remove(); netSub = null; }
@@ -144,10 +145,32 @@ function connect() {
   };
   s.onerror = () => {};
 }
-export async function syncNow(): Promise<boolean> { let reached = false; try { await engine.sync(); reached = true; if (!state.signedOutRemotely) set({ net: 'online' }); await engine.transfers(); return true; } catch (e) { if (renewing) return false; if (!reached && e instanceof OfflineError && !e.answered) await core.renewConnections(false).catch(() => {}); if (!state.signedOutRemotely) { if (!reached) set({ net: 'offline' }); if (active) { if (retry) clearTimeout(retry); retry = setTimeout(() => { if (ws) void syncNow(); else connect(); }, wait); wait = Math.min(wait * 2, 60_000); } } return false; } }
+export async function syncNow(): Promise<boolean> { try { return await syncOnce(); } finally { void checkUnsent(); } }
+async function syncOnce(): Promise<boolean> { let reached = false; try { await engine.sync(); reached = true; if (!state.signedOutRemotely) set({ net: 'online' }); await engine.transfers(); return true; } catch (e) { if (renewing) return false; if (!reached && e instanceof OfflineError && !e.answered) await core.renewConnections(false).catch(() => {}); if (!state.signedOutRemotely) { if (!reached) set({ net: 'offline' }); if (active) { if (retry) clearTimeout(retry); retry = setTimeout(() => { if (ws) void syncNow(); else connect(); }, wait); wait = Math.min(wait * 2, 60_000); } } return false; } }
+
+// ---- Leaving the app while something is still being sent. ----
+let preparing = 0, returned = () => {};
+/** Work on a file before it is in the queue: shrinking a photo, converting a video. */
+export async function preparingFile<T>(f: () => Promise<T>): Promise<T> { preparing++; tellUnsent(true); try { return await f(); } finally { preparing--; } }
+let told = false;
+/** The native side must know before the app is left. Saying it too often is harmless: the task then ends at once. */
+function tellUnsent(on: boolean) { if (on !== told) { told = on; service?.unsent(on); } }
+async function checkUnsent(): Promise<void> { try { tellUnsent(preparing > 0 || (await engine.unsent()) > 0); } catch { /* the last answer stays */ } }
+const GIVE_UP_MS = 30 * 60_000, pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Runs inside the service, which ends when this does. */
+AppRegistry.registerHeadlessTask('send', () => async () => {
+  await boot(); const end = Date.now() + GIVE_UP_MS; let gap = 500, empty = 0, back = false;
+  const home = new Promise<void>((r) => { returned = () => { back = true; r(); }; });
+  // Looks twice, because a file that was just prepared needs a moment to get into the queue.
+  while (active && !back && Date.now() < end && empty < 2) {
+    if (!preparing && !(await engine.unsent())) { empty++; await Promise.race([home, pause(400)]); continue; }
+    empty = 0; const ok = preparing ? true : await Promise.race([home.then(() => true), syncNow()]);
+    gap = ok ? 500 : Math.min(gap * 2, 20_000); await Promise.race([home, pause(gap)]);
+  }
+});
 async function sweep() { if (!active) return; if (sweepTimer) clearTimeout(sweepTimer); const next = await engine.sweep().catch(() => null); sweepTimer = setTimeout(sweep, Math.max(500, Math.min(next ? next - Date.now() : 60_000, 60_000))); }
 /** Runs an engine action, then sends in the background. */
-export async function act<T>(f: () => Promise<T>): Promise<T> { const r = await f(); void syncNow(); return r; }
+export async function act<T>(f: () => Promise<T>): Promise<T> { const r = await f(); tellUnsent(true); void syncNow(); return r; }
 
 /** Re-runs a query whenever the database changes. undefined means still loading. Parts that did not change keep their identity. With `key`, the last result is shown first. */
 export function useQuery<T>(q: () => Promise<T>, deps: unknown[], peer?: string, key?: string): T | undefined {

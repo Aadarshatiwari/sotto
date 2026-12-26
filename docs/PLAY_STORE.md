@@ -55,3 +55,5 @@ Check against section 3 of [THREAT_MODEL.md](THREAT_MODEL.md) before submitting.
 - **Content rating:** communication app; people can talk to each other and share content; blocking and reporting exist.
 - **Foreground services (microphone, camera, media playback):** keep a call or a voice note going when the user leaves the app. Google asks for a short video of a call.
 - **Encryption export:** uses standard published encryption (libsignal, SQLCipher, WebRTC).
+
+**Foreground services** (the Play Console asks about each): microphone and camera, to keep a call going in the background; data sync, to finish sending a photo, video or message after the person leaves the app. It runs only while something is unsent and shows a "Sending…" notification.

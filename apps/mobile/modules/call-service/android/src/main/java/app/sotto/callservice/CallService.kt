@@ -46,10 +46,14 @@ private fun ring(context: Context, on: Boolean) {
 }
 
 class CallServiceModule : Module() {
+  @Volatile private var unsent = false
   private val context get() = appContext.reactContext ?: throw CodedException("ERR_CONTEXT", "ERR_CONTEXT", null)
   override fun definition() = ModuleDefinition {
     Name("CallService")
     AsyncFunction("start") { video: Boolean -> ContextCompat.startForegroundService(context, Intent(context, CallService::class.java).putExtra("video", video)); Unit }
+    Function("unsent") { on: Boolean -> unsent = on }
+    // Android allows this only while the app is still leaving the screen. Asking JavaScript first would already be too late.
+    OnActivityEntersBackground { if (unsent) try { ContextCompat.startForegroundService(context, Intent(context, SendService::class.java)) } catch (_: Exception) { /* it continues when the app opens again */ } }
     AsyncFunction("ring") { on: Boolean -> ring(context, on) }
     AsyncFunction("stop") { context.stopService(Intent(context, CallService::class.java)); Unit }
   }

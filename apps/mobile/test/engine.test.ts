@@ -162,3 +162,8 @@ test('a server that cannot take our message still delivers theirs', async () => 
   const api = (a.engine as unknown as { d: { api: import('../src/core/api.ts').Api } }).d.api; api.send = async () => { throw new OfflineError('server', true); };
   await expect(a.sync()).rejects.toThrow(); expect((await a.msgs()).map((m) => [m.text, m.state])).toContainEqual(['stuck', 'queued']); expect((await a.msgs()).some((m) => m.text === 'for you')).toBe(true);
 });
+test('counts what can still go out, and nothing that waits for a decision', async () => {
+  const { s, a, b } = await pair(); expect(await a.engine.unsent()).toBe(0); s.online = false; await a.engine.sendText(b.id, 'x'); a.disk.set('x.enc', 'cipherdata'); await a.engine.sendFile(b.id, file('cipherdata') as never);
+  expect(await a.engine.unsent()).toBe(2); s.online = true; await a.sync(); await a.sync(); expect(await a.engine.unsent()).toBe(0);
+  s.device.set(b.id, randomUUID()); a.changedKey.add(b.id); await a.engine.sendText(b.id, 'y'); await a.sync(); expect(await a.engine.unsent()).toBe(0);
+});

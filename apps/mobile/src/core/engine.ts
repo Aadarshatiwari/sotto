@@ -143,6 +143,11 @@ export class Engine {
     })();
     return this.running;
   }
+  /** How many messages and files can still go out. What waits for a decision or an acceptance does not count. */
+  async unsent(): Promise<number> {
+    return (await this.d.db.get<{ n: number }>(`SELECT (SELECT count(*) FROM jobs j JOIN chats c ON c.peer = j.peer WHERE j.state = 'queued' AND c.paused = 0 AND c.state = 'accepted')
+      + (SELECT count(*) FROM attachments WHERE state IN ('queued','uploading')) AS n`))?.n ?? 0;
+  }
   /** Resolves when no sync is running, whether it worked or not. */
   async idle(): Promise<void> { await this.running?.catch(() => {}); }
   /** What was just written goes out before anything is fetched. A server that refuses it must not keep us from receiving. */
