@@ -1,0 +1,28 @@
+# The same setup on a rented server instead of the home computer. The server program arrives ready-made (docker save | docker load).
+# docker compose --env-file infra/.env --env-file infra/home/.env -f infra/compose.yaml -f infra/home/compose.yaml -f infra/home/files.yaml -f infra/home/server.yaml up -d --wait
+# Nothing is open to the internet except SSH: Cloudflare's tunnel connects outwards.
+x-log: &log { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+services:
+  server:
+    build: !reset null
+    image: sotto-server
+    pull_policy: never
+    logging: *log
+    depends_on: !override
+      postgres: { condition: service_healthy }
+      storage: { condition: service_started }
+  postgres: { logging: *log }
+  storage: { logging: *log }
+  tunnel: { logging: *log }
+  # Codes go out through a real mail account, and calls use a public relay.
+  mail: { profiles: [local] }
+  turn: { profiles: [local] }
+  # A copy of the database every night. The copies hold usernames and contacts: keep them private.
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    logging: *log
+    environment: { PGPASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: ["./home/backup:/backup"]
+    depends_on: { postgres: { condition: service_healthy } }
+    command: ["sh", "-c", "umask 077; while :; do pg_dump -h postgres -U sotto -Fc sotto > /backup/new && mv /backup/new /backup/sotto-$$(date +%F).dump; find /backup -name 'sotto-*.dump' -mtime +6 -delete; sleep 86400; done"]
