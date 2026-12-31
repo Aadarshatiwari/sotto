@@ -16,15 +16,15 @@ const last = (d: Device) => d.nodes().filter((x) => /^(Voice|Video) call, .*\. \
 for (const [d, who] of [[a, bn], [b, an]] as const) { d.sh('logcat -c'); perm(d, true); d.sh(`pm grant ${APP} android.permission.RECORD_AUDIO`); d.kill(); d.launch(); await d.tap(new RegExp(`^${who}\\.`), 40_000); await d.see('Voice call'); }
 await a.tap('Voice call'); await a.see('Calling…'); const [video, end] = [a.find('Video')!, a.find('End call')!]; if (!video) throw new Error('no video button');
 await b.tap('Answer', 20_000); await until('call on both', () => talking(a) && talking(b)); await sleep(3500); a.shot('voice'); if (filming(a) || filming(b)) throw new Error('a camera is on in a voice call'); ok('a voice call, no camera is on');
-await press(a, video, 1500); a.shot('asked');
+// A video call has one more button, so the others sit in other places than in a voice call.
+const width = Number(/(\d+)x\d+/.exec(a.sh('wm size'))![1]); await press(a, video, 1500); a.shot('asked');
 if (old) { if (filming(a)) throw new Error('camera on although they can\'t show it'); await sleep(3000); ok('with an older app the camera stays off'); }
 else {
   await until('camera of A', () => filming(a)); await until('camera in the service of A', () => lens(a)); await sleep(3500); a.shot('one'); b.shot('one'); if (filming(b)) throw new Error('the other camera turned on by itself'); ok('A turns on video; the camera of B stays off');
-  await press(b, video); await until('camera of B', () => filming(b)); await sleep(3500); a.shot('both'); b.shot('both'); ok('B turns on video too');
+  await press(b, { x: Math.round(width * 0.302), y: end.y }); await until('camera of B', () => filming(b)); await sleep(3500); a.shot('both'); b.shot('both'); ok('B turns on video too');
   a.sh('input keyevent 3'); await sleep(4000); if (!talking(a)) throw new Error('call stopped in the background'); a.launch(); await sleep(2500); a.shot('back'); ok('the call goes on after leaving the app and returning');
 }
-// With the camera on there is one more button, so the red one sits further to the right.
-const width = Number(/(\d+)x\d+/.exec(a.sh('wm size'))![1]); await press(a, old ? end : { x: Math.round(width * 0.888), y: end.y }); await until('call over', () => !talking(a) && !talking(b)); await sleep(2500); if (filming(a) || filming(b)) throw new Error('a camera stayed on after the call');
+await press(a, old ? end : { x: Math.round(width * 0.888), y: end.y }); await until('call over', () => !talking(a) && !talking(b)); await sleep(2500); if (filming(a) || filming(b)) throw new Error('a camera stayed on after the call');
 for (const d of [a, b]) { const x = last(d); if (!x.startsWith(old ? 'Voice call' : 'Video call')) throw new Error(`${d.name}: the chat says "${x}"`); } ok('hanging up turns off both cameras; both chats show the call');
 const lc = a.adb('logcat', '-d') + b.adb('logcat', '-d'); if (new RegExp(`FATAL EXCEPTION[\\s\\S]{0,200}${APP}`).test(lc)) throw new Error('crash in the log'); if (/a=fingerprint|a=ice-pwd|candidate:\d+ \d udp/i.test(lc)) throw new Error('call details in the phone log'); ok('no crash, no call details in the log');
 console.log(`${n} passed`);

@@ -12,7 +12,7 @@ const away = async () => { b.launch(); await until('no old notifications', () =>
 const closed = async () => { await away(); for (let i = 0; i < 8 && pid(b); i++) { b.sh(`am kill ${APP}`); await sleep(700); } if (pid(b)) throw new Error('could not close the app on B'); if (note()) throw new Error('old notifications are still there'); };
 const send = async (text: string) => { await a.type('message', text); await a.tap('Send'); };
 // The clock redraws the call screen all the time, which can keep it from being read. The button is always in the same place.
-const hangUp = async () => { const n = a.find('End call') ?? { x: 755, y: 2121 }; a.sh(`input tap ${n.x} ${n.y}`); await sleep(300); };
+const hangUp = async () => { const n = a.find('End call') ?? { x: 861, y: 2121 }; a.sh(`input tap ${n.x} ${n.y}`); await sleep(300); };
 const ringing = () => /Incoming call/.test(note());
 for (const d of [a, b]) { d.sh('input keyevent 224; wm dismiss-keyguard'); for (const p of ['CAMERA', 'RECORD_AUDIO']) d.sh(`pm grant ${APP} android.permission.${p}`); d.sh('logcat -c'); d.kill(); d.launch(); }
 await a.tap(new RegExp(`^${bn}\\.`), 40_000); await a.see('message'); await b.see(new RegExp(`^${an}\\.`), 40_000);

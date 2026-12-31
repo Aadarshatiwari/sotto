@@ -79,7 +79,8 @@ export function CallHost() {
         : <View style={{ flexDirection: 'row', justifyContent: 'center', paddingHorizontal: 6 }}>
           <Round icon={loud ? 'volume-high' : 'volume-medium-outline'} label="Speaker" on={loud} onPress={() => speaker(!loud)} />
           <Round icon={c.camera ? 'videocam' : c.video ? 'videocam-off' : 'videocam-outline'} label={c.video ? 'Camera' : 'Video'} on={c.camera} off={!c.video && !c.canVideo} onPress={() => void camera()} />
-          {c.camera && <Round icon="camera-reverse-outline" label="Flip" onPress={() => calls.flip()} />}
+          {/* Stays in its place while the camera is off, or the other buttons would move under the finger. */}
+          {c.video && <Round icon="camera-reverse-outline" label="Flip" off={!c.camera} onPress={() => { if (c.camera) calls.flip(); }} />}
           <Round icon={c.muted ? 'mic-off' : 'mic-outline'} label="Mute" on={c.muted} onPress={() => calls.mute(!c.muted)} /><Round icon="call" tone="end" label="End call" onPress={() => void calls.hangUp()} /></View>)}
     </View>}
   </View>;

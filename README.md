@@ -29,8 +29,8 @@
 </tr>
 <tr>
 <td width="33%" align="center"><img src="docs/images/gifs.png" alt="A grid of Sotto's own animated stickers"><br><b>Original GIFs</b><br><sub>Drawn for Sotto and built in, so no search company sees what you look for</sub></td>
-<td width="33%" align="center"><img src="docs/images/list.png" alt="The chat list in the dark theme"><br><b>Its own look</b><br><sub>Original logo, icon, sounds and chat backgrounds, dark first</sub></td>
-<td width="33%" align="center"><img src="docs/images/light.png" alt="A conversation in the light theme"><br><b>Light theme too</b><br><sub>Works with large text and is labelled for screen readers</sub></td>
+<td width="33%" align="center"><img src="docs/images/list.png" alt="The chat list in the dark theme"><br><b>Dark theme</b><br><sub>Chosen in Settings, or it follows the phone</sub></td>
+<td width="33%" align="center"><img src="docs/images/light.png" alt="A conversation in the light theme"><br><b>Bright by default</b><br><sub>Original logo, sounds and backgrounds. Works with large text and is labelled for screen readers</sub></td>
 </tr>
 </table>
 
@@ -114,6 +114,6 @@ Found a security problem? Please [report it privately](../../security/advisories
 
 ## License
 
-[AGPL-3.0](LICENSE). Encryption by [libsignal](https://github.com/signalapp/libsignal) (AGPL-3.0). Typeface: [Figtree](https://github.com/erikdkennedy/figtree) (OFL). The logo, icon, GIFs and sounds were made for Sotto. Sotto is an independent project and is not connected to Signal. It was built with help from [Claude Code](https://claude.com/claude-code).
+[AGPL-3.0](LICENSE). Encryption by [libsignal](https://github.com/signalapp/libsignal) (AGPL-3.0). Typeface: [Figtree](https://github.com/erikdkennedy/figtree) (OFL). Emoji: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) (MIT) and [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) (OFL). The logo, icon, GIFs and sounds were made for Sotto. Sotto is an independent project and is not connected to Signal. It was built with help from [Claude Code](https://claude.com/claude-code).
 
 <p align="center">Made in Nepal 🇳🇵 by <a href="https://github.com/Aadarshatiwari">Aadarsha Tiwari</a></p>

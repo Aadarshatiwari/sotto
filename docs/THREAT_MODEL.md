@@ -95,6 +95,7 @@ these deletions, so their retention must be short (proposed: 7 days) and disclos
 our end-to-end encrypted messages, so neither the server nor the relay can put itself in the middle unless it already replaced a contact's
 identity key (point 3). A chat paused by a key change neither rings nor calls. Call media is not covered by libsignal's post-quantum
 protection. WebRTC is a large native library that handles data from contacts, which adds attack surface: keep it up to date.
+In a voice call either person can turn on their camera. That never turns on the other person's camera.
 Connection details are deleted from the phone when a call ends; the chat keeps the kind, time and length.
 
 Forwarded files are encrypted again with a new key. Nicknames and chat backgrounds never leave the phone. Up to 24 MB of recently seen photos and the last chats opened stay
