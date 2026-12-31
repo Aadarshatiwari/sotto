@@ -10,14 +10,15 @@ export interface Line {
   answered(sdp: string): Promise<void>;
   /** A new offer for the same call, over whatever network the phone has now. */
   restart(): Promise<string>;
-  mute(on: boolean): void; camera(on: boolean): void; flip(): void; close(): void;
+  mute(on: boolean): void; /** Opens the camera first if the call began without it. */ camera(on: boolean): void | Promise<void>; flip(): void; close(): void;
 }
-export type LineEvents = { up: () => void; shaky: () => void; down: () => void };
+export type LineEvents = { up: () => void; shaky: () => void; down: () => void;
+  /** Their app can add video to this voice call. */ canVideo: () => void; /** They turned their camera on. */ theirVideo: () => void };
 export type End = 'hangup' | 'unanswered' | 'declined' | 'busy' | 'failed' | 'missed' | 'offline' | 'permission';
 export type Call = {
   id: string; peer: string; video: boolean; out: boolean;
   phase: 'starting' | 'calling' | 'ringing' | 'connecting' | 'active' | 'ended';
-  since: number | null; shaky: boolean; muted: boolean; camera: boolean; end: End | null;
+  since: number | null; shaky: boolean; muted: boolean; camera: boolean; /** A voice call that can become a video call. */ canVideo: boolean; end: End | null;
 };
 export type CallDeps = {
   engine: Pick<Engine, 'placeCall' | 'answerCall' | 'updateCall' | 'endCall' | 'noteCall' | 'forgetCall' | 'callSent' | 'sync'>;
@@ -33,7 +34,7 @@ export const RING_MS = 45_000, CONNECT_MS = 30_000, LOST_MS = 30_000, REPAIR_MS 
 export class Calls {
   call: Call | null = null;
   private d: CallDeps; private line: Line | null = null; private theirs: string | null = null; private timer: ReturnType<typeof setTimeout> | null = null;
-  private fixing: ReturnType<typeof setTimeout> | null = null; private tries = 0; private spell = 0; private noting: ReturnType<typeof setInterval> | null = null;
+  private fixing: ReturnType<typeof setTimeout> | null = null; private tries = 0; private spell = 0; private lens = false; private turning = false; private noting: ReturnType<typeof setInterval> | null = null;
   constructor(d: CallDeps) { this.d = d; }
 
   private set(p: Partial<Call>) { if (this.call) { this.call = { ...this.call, ...p }; this.d.changed(this.call); } }
@@ -41,13 +42,16 @@ export class Calls {
   private is(id: string) { return this.call?.id === id && this.call.phase !== 'ended'; }
   private begin(c: Pick<Call, 'id' | 'peer' | 'video' | 'out' | 'phase'>) {
     if (this.timer) clearTimeout(this.timer);
-    this.stopFixing(); this.stopNoting(); this.tries = 0;
-    this.call = { ...c, since: null, shaky: false, muted: false, camera: c.video, end: null }; this.d.changed(this.call);
+    this.stopFixing(); this.stopNoting(); this.tries = 0; this.lens = c.video;
+    this.call = { ...c, since: null, shaky: false, muted: false, camera: c.video, canVideo: false, end: null }; this.d.changed(this.call);
   }
   private events(id: string): LineEvents {
     return {
       up: () => { if (!this.is(id)) return; if (this.timer) clearTimeout(this.timer); this.stopFixing(); this.set({ phase: 'active', shaky: false, since: this.call!.since ?? this.d.now() }); this.note(id); },
       shaky: () => this.lost(id),
+      canVideo: () => { if (this.is(id)) this.set({ canVideo: true }); },
+      // Their camera never turns ours on: that takes a press here.
+      theirVideo: () => { if (this.is(id) && !this.call!.video) this.set({ video: true, camera: false }); },
       down: () => { if (this.is(id) && this.call!.phase === 'active') this.lost(id); else if (this.is(id)) void this.finish(id, 'failed'); },
     };
   }
@@ -118,12 +122,22 @@ export class Calls {
     if (!this.is(id)) { l.close(); return false; }
     this.line = l;
     // Buttons pressed while the line was still being opened must count, above all mute.
-    if (this.call!.muted) l.mute(true); if (video && !this.call!.camera) l.camera(false);
+    if (this.call!.muted) l.mute(true); if (video && !this.call!.camera) void l.camera(false);
     return true;
   }
   hangUp(): Promise<void> { const c = this.call; return c ? this.finish(c.id, c.phase === 'ringing' ? 'declined' : 'hangup') : Promise.resolve(); }
   mute(on: boolean) { this.line?.mute(on); this.set({ muted: on }); }
-  setCamera(on: boolean) { this.line?.camera(on); this.set({ camera: on }); }
+  /** In a voice call this turns it into a video call. */
+  async setCamera(on: boolean): Promise<'ok' | 'permission' | 'failed'> {
+    if (this.lens || !on) { void this.line?.camera(on); this.set({ camera: on }); return 'ok'; }
+    const c = this.call, line = this.line; if (!c || !line || c.phase !== 'active' || !c.canVideo) return 'failed'; if (this.turning) return 'ok';
+    this.turning = true;
+    try {
+      if (!(await this.d.allow(true))) return 'permission'; if (!this.is(c.id)) return 'ok';
+      await line.camera(true); if (!this.is(c.id)) return 'ok';
+      this.lens = true; this.set({ video: true, camera: true }); return 'ok';
+    } catch { return this.is(c.id) ? 'failed' : 'ok'; } finally { this.turning = false; }
+  }
   flip() { this.line?.flip(); }
 
   /** Ends the call here and tells the other side, unless they were the one who ended it. */

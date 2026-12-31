@@ -27,11 +27,16 @@ let missed = () => {}; const over = new Set<() => void>();
 export const onMissed = (f: () => void) => { missed = f; };
 /** Resolves when there is no call any more. */
 export const ringingOver = () => new Promise<void>((r) => { if (view.call) over.add(r); else r(); });
-let phase: Call['phase'] | null = null, id: string | null = null;
+let phase: Call['phase'] | null = null, id: string | null = null, video = false, lens = false;
 /** Sound, screen and notification follow the state of the call. */
 function follow(c: Call | null) {
   const before = phase, same = c?.id === id; phase = c?.phase ?? null; id = c?.id ?? null;
   if (!c) { over.forEach((f) => f()); over.clear(); rest(); return; }
+  const added = same && c.phase === 'active' && c.video && !video, opened = same && c.phase === 'active' && c.camera && !lens; video = c.video; lens = same ? lens || c.camera : c.camera;
+  // Voice became video: the phone is held in front of the face now, not at the ear.
+  if (added) { InCall.stopProximitySensor(); InCall.setKeepScreenOn(true); if (!headset) InCall.setForceSpeakerphoneOn(true); }
+  // Android wants to know about the camera before the app leaves the screen, and refuses this without its permission.
+  if (opened) void service?.start(true).catch(() => {});
   if (same && c.phase === before) return;
   if (c.phase !== 'ended') unrest();
   const quiet = () => { InCall.stopRingtone(); InCall.stopRingback(); void service?.ring(false).catch(() => {}); };

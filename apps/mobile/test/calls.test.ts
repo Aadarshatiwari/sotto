@@ -8,13 +8,13 @@ import { pair, type Phone } from './world.ts';
 
 const FP = 'a=fingerprint:sha-256 ' + Array(32).fill('AB').join(':');
 const sdp = (x: string) => `v=0\r\ns=${x}\r\n${FP}\r\n`;
-type T = { calls: Calls; on: LineEvents[]; log: string[]; seen: (string | undefined)[]; p: Phone; allowed: boolean; ids: string[] };
+type T = { calls: Calls; on: LineEvents[]; log: string[]; seen: (string | undefined)[]; p: Phone; allowed: boolean; ids: string[]; /** The camera can't be opened. */ lens?: boolean };
 function phone(p: Phone): T {
   const t = { on: [], log: [], seen: [], p, allowed: true, ids: [] } as unknown as T;
   t.calls = new Calls({
     engine: p.engine, ice: async () => { if (!p.s.online) throw new Error('offline'); return { iceServers: [] }; }, allow: async () => t.allowed, uuid: () => t.ids.shift() ?? randomUUID(), now: () => p.now,
     changed: (c: Call | null) => t.seen.push(c?.phase),
-    open: async (_v, _i, on) => { t.on.push(on); return { offer: async () => sdp('offer'), accept: async (s) => { t.log.push('accept ' + s.includes('offer')); return sdp('answer'); }, restart: async () => sdp('offer again'), answered: async (s) => { t.log.push('answered ' + s.includes('answer')); }, mute: (x) => t.log.push('mute ' + x), camera: (x) => t.log.push('camera ' + x), flip: () => {}, close: () => t.log.push('close') }; },
+    open: async (_v, _i, on) => { t.on.push(on); return { offer: async () => sdp('offer'), accept: async (s) => { t.log.push('accept ' + s.includes('offer')); return sdp('answer'); }, restart: async () => sdp('offer again'), answered: async (s) => { t.log.push('answered ' + s.includes('answer')); }, mute: (x) => t.log.push('mute ' + x), camera: (x) => { t.log.push('camera ' + x); if (t.lens) throw new Error('no camera'); }, flip: () => {}, close: () => t.log.push('close') }; },
   });
   p.onCall = (s) => void t.calls.incoming(s); return t;
 }
@@ -120,4 +120,16 @@ test('when the app is closed during a call, both chats still show the call and a
   a.p.now += 20_000; if (b.p.now !== a.p.now) b.p.now = a.p.now; await vi.advanceTimersByTimeAsync(20_000); await rest();
   for (const t of [a, b]) { t.calls.call = null; expect(await line(t.p)).toEqual([{ video: false, end: 'done', sec: 20 }]); } // closed: nothing ran at the end
   a.p.now += 60_000; b.p.now = a.p.now; await vi.advanceTimersByTimeAsync(60_000); await rest(); for (const t of [a, b]) expect((await line(t.p))[0]!.sec).toBe(20);
+});
+test('a voice call becomes a video call, and never turns on a camera by itself', async () => {
+  const { a, b } = await two(); const talk = async () => { await a.calls.start(b.p.id, false); await b.p.sync(); await b.calls.answer(); await a.p.sync(); await rest(); a.on.at(-1)!.up(); b.on.at(-1)!.up(); };
+  await talk(); expect(await a.calls.setCamera(true)).toBe('failed'); expect(a.calls.call).toMatchObject({ video: false, camera: false }); // their app is too old, or not ready
+  a.on[0]!.canVideo(); b.on[0]!.canVideo();
+  a.allowed = false; expect(await a.calls.setCamera(true)).toBe('permission'); expect(a.calls.call).toMatchObject({ phase: 'active', video: false }); a.allowed = true;
+  a.lens = true; expect(await a.calls.setCamera(true)).toBe('failed'); expect(a.calls.call).toMatchObject({ phase: 'active', video: false }); a.lens = false;
+  expect(await a.calls.setCamera(true)).toBe('ok'); expect(a.calls.call).toMatchObject({ phase: 'active', video: true, camera: true });
+  const before = b.log.length; b.on[0]!.theirVideo(); expect(b.calls.call).toMatchObject({ video: true, camera: false }); expect(b.log.length).toBe(before);
+  expect(await b.calls.setCamera(true)).toBe('ok'); expect(b.calls.call).toMatchObject({ camera: true }); await b.calls.setCamera(false); expect(b.calls.call).toMatchObject({ video: true, camera: false });
+  a.p.now += 9000; b.p.now += 9000; await a.calls.hangUp(); await b.p.sync(); await rest(); expect((await line(a.p)).at(-1)).toEqual({ video: true, end: 'done', sec: 9 }); expect((await line(b.p)).at(-1)).toEqual({ video: true, end: 'done', sec: 9 });
+  await vi.advanceTimersByTimeAsync(3000); await talk(); expect(a.calls.call).toMatchObject({ video: false, canVideo: false }); // nothing is left over from the last call
 });
