@@ -48,7 +48,8 @@ export default function ChatScreen() {
   const bottom = useCallback((animated: boolean) => { (list.current?.getNativeScrollRef() as unknown as { scrollToEnd(o: { animated: boolean }): void } | null | undefined)?.scrollToEnd({ animated }); }, []);
   const toEnd = useCallback(() => { if (follow.current) requestAnimationFrame(() => bottom(settled.current)); }, [bottom]);
   // The list first draws a few older messages and then finds its end. It stays invisible for those few frames.
-  const drawn = useCallback(() => { if (settled.current) return; bottom(false); requestAnimationFrame(() => requestAnimationFrame(() => { bottom(false); settled.current = true; veil.value = withTiming(1, { duration: 70 }); })); }, [bottom, veil]);
+  // In a chat that was empty, the first message is drawn long after that. For 100 ms the list then scrolls to a place of its own, which ignores the keyboard, so this waits.
+  const drawn = useCallback(() => { if (settled.current) { setTimeout(toEnd, 130); return; } bottom(false); requestAnimationFrame(() => requestAnimationFrame(() => { bottom(false); settled.current = true; veil.value = withTiming(1, { duration: 70 }); })); }, [bottom, toEnd, veil]);
   const loaded = !!lines, newest = lines?.at(-1)?.id;
   useEffect(() => { if (!loaded) return; const x = setTimeout(drawn, 400); return () => clearTimeout(x); }, [loaded, drawn]);
   // In a short chat a new message does not change the height of the list, so its size alone is not enough to go by.

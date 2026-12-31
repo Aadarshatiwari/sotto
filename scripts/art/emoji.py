@@ -30,9 +30,17 @@ with ThreadPoolExecutor(6) as ex: pics = dict(zip(todo, ex.map(draw, todo.values
 strike = font['CBDT'].strikeData[0]; n = 0
 for g, png in pics.items():
     if g in strike:
-        x = strike[g]; x.imageData = png; n += 1
-        x.metrics.height, x.metrics.width, x.metrics.BearingX, x.metrics.BearingY, x.metrics.Advance = H, W, 0, 101, W
+        # The metrics come first: reading them loads the old glyph, which would put back the old picture.
+        x = strike[g]; x.metrics.height, x.metrics.width, x.metrics.BearingX, x.metrics.BearingY, x.metrics.Advance = H, W, 0, 101, W; x.imageData = png; n += 1
+# Digits, # and * are in the text font too, and Android would split a keycap such as 1\ufe0f\u20e3 between the two. Without them here the phone's own font draws keycaps whole.
+KEYS = {0x23, 0x2A, 0x20E3, *range(0x30, 0x3A)}
+for t in font['cmap'].tables:
+    if t.format == 14: t.uvsDict = {v: [x for x in l if x[0] not in KEYS] for v, l in t.uvsDict.items()}
+    else: t.cmap = {c: g for c, g in t.cmap.items() if c not in KEYS}
 names = {1: 'Sotto Emoji', 3: 'Sotto Emoji 1', 4: 'Sotto Emoji', 6: 'SottoEmoji', 0: 'Font and flags: Copyright Google (OFL 1.1). Other pictures: Copyright Microsoft Corporation (MIT).'}
 for r in font['name'].names:
     if r.nameID in names: r.string = names[r.nameID]
-font.save(out); print(f'{n} pictures replaced, {len(strike) - n} kept, {len(missing)} not matched, {os.path.getsize(out) / 1e6:.1f} MB', missing[:6])
+font.save(out)
+saved = TTFont(out)['CBDT'].strikeData[0]; wrong = [g for g, png in pics.items() if g in saved and (saved[g].metrics.height, saved[g].imageData)[1] != png]
+if wrong: sys.exit(f'{len(wrong)} pictures were not saved')
+print(f'{n} pictures replaced, {len(strike) - n} kept, {len(missing)} not matched, {os.path.getsize(out) / 1e6:.1f} MB', missing[:6])
